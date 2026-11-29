@@ -34,7 +34,7 @@ import MockInterviewsPublicPage from './views/pages/MockInterviewsPublicPage';
 import MockInterviewSessionPage from './views/pages/MockInterviewSessionPage';
 import MockInterviewResultPage from './views/pages/MockInterviewResultPage';
 import CvAnalyzerPage from './views/pages/CvAnalyzerPage';
-import CvBuilderPage from './views/pages/CvBuilderPage';
+// CvBuilderPage được render qua PublicCvBuilderPage (route public)
 import CoverLettersPage from './views/pages/CoverLettersPage';
 import StudyProgramsPage from './views/pages/StudyProgramsPage';
 import StudyProgramDetailPage from './views/pages/StudyProgramDetailPage';
@@ -57,6 +57,7 @@ import LandingPage from './views/pages/LandingPage';
 // TẠM TẮT (24/11/2026): trang marketing "Chuyên gia Mentor".
 // import MentorsPage from './views/pages/MentorsPage';
 import PublicJobBoardPage from './views/pages/PublicJobBoardPage';
+import PublicCvBuilderPage from './views/pages/PublicCvBuilderPage';
 import TwoFactorPage from './views/pages/TwoFactorPage';
 import MagicLinkPage from './views/pages/MagicLinkPage';
 import DeviceCheckPage from './views/pages/DeviceCheckPage';
@@ -106,6 +107,7 @@ const App: React.FC = () => {
           <Route path="/two-factor" element={<TwoFactorPage />} />
           <Route path="/magic-link" element={<MagicLinkPage />} />
           <Route path="/opportunities" element={<PublicJobBoardPage />} />
+          <Route path="/cv-builder" element={<PublicCvBuilderPage />} />
           {/* Trang marketing công khai theo bộ mockup 2026-11-12 */}
           {/* TẠM TẮT (24/11/2026): /mentors — Chuyên gia Mentor */}
           {/* <Route path="/mentors" element={<MentorsPage />} /> */}
@@ -154,7 +156,7 @@ const App: React.FC = () => {
                 <Route path="/mock-interviews/:id" element={<MockInterviewSessionPage />} />
                 <Route path="/mock-interviews/:id/result" element={<MockInterviewResultPage />} />
                 <Route path="/cv-analyzer" element={<CvAnalyzerPage />} />
-                <Route path="/cv-builder" element={<CvBuilderPage />} />
+                {/* /cv-builder đã là route public (xem PublicCvBuilderPage) */}
                 <Route path="/study" element={<StudyProgramsPage />} />
                 <Route path="/study/:id" element={<StudyProgramDetailPage />} />
                 <Route path="/cover-letters" element={<CoverLettersPage />} />
