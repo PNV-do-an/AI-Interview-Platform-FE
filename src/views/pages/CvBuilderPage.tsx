@@ -63,7 +63,7 @@ const SectionTitle: React.FC<{ number: string; title: string; description: strin
 );
 
 const CvBuilderPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, isAuthenticated } = useAuth();
   const [name, setName] = useState(user?.fullName ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
   const [phone, setPhone] = useState('');
@@ -75,6 +75,7 @@ const CvBuilderPage: React.FC = () => {
   const [experiences, setExperiences] = useState<Experience[]>([]);
   const [education, setEducation] = useState<Education[]>([]);
   const [template, setTemplate] = useState<CvTemplate>('classic');
+  const [step, setStep] = useState<'template' | 'builder'>('template');
 
   // Khôi phục dữ liệu CV từ localStorage khi tải trang
   useEffect(() => {
@@ -154,10 +155,60 @@ const CvBuilderPage: React.FC = () => {
     try { window.localStorage.removeItem(CV_STORAGE_KEY); } catch { /* ignore */ }
   };
 
+  if (step === 'template') {
+    return (
+      <div className="cv-builder-page flex flex-col gap-7">
+        <CandidatePageHeader
+          crumbs={[{ label: 'Trang chủ', to: isAuthenticated ? '/dashboard' : '/' }, { label: 'Tạo CV' }]}
+          title="Chọn mẫu CV của bạn"
+          subtitle="Chọn một mẫu CV phù hợp với phong cách và ngành nghề của bạn, sau đó điền thông tin để hoàn thiện."
+        />
+        <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {TEMPLATE_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              type="button"
+              onClick={() => { setTemplate(option.value); setStep('builder'); }}
+              className="group flex flex-col gap-3 rounded-2xl border border-[#d9d0c3] bg-[#fffdf7] p-5 text-left transition hover:border-[#604273] hover:shadow-lg"
+            >
+              <div className={`cv-template-${option.value} relative h-48 overflow-hidden rounded-xl border border-[#d9d0c3] bg-[#f3efe6] p-4`}>
+                <div className="flex flex-col gap-2">
+                  <div className="h-3 w-2/3 rounded bg-[#604273]/20" />
+                  <div className="h-2 w-1/2 rounded bg-[#6f6675]/20" />
+                  <div className="mt-2 h-px w-full bg-[#d9d0c3]" />
+                  <div className="mt-2 flex flex-col gap-1.5">
+                    <div className="h-2 w-full rounded bg-[#514957]/10" />
+                    <div className="h-2 w-5/6 rounded bg-[#514957]/10" />
+                    <div className="h-2 w-4/6 rounded bg-[#514957]/10" />
+                  </div>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    <span className="h-4 w-12 rounded-full bg-[#e9dff0]" />
+                    <span className="h-4 w-10 rounded-full bg-[#e9dff0]" />
+                    <span className="h-4 w-14 rounded-full bg-[#e9dff0]" />
+                  </div>
+                </div>
+                <div className="absolute inset-0 flex items-center justify-center bg-[#604273]/0 opacity-0 transition group-hover:bg-[#604273]/5 group-hover:opacity-100">
+                  <span className="rounded-full bg-[#604273] px-4 py-2 text-xs font-bold text-[#fffdf7] shadow-lg">Chọn mẫu này</span>
+                </div>
+              </div>
+              <div>
+                <h3 className="m-0 text-sm font-bold text-[#28212e]">{option.label}</h3>
+                <p className="m-0 mt-1 text-xs text-[#6f6675]">{option.description}</p>
+              </div>
+            </button>
+          ))}
+        </div>
+        <div className="rounded-xl border border-[#604273]/15 bg-[#e9dff0]/55 p-4 text-xs leading-5 text-[#514957]">
+          <span className="font-bold text-[#604273]">Mẹo:</span> Bạn có thể thay đổi mẫu CV bất kỳ lúc nào trong quá trình tạo. Dữ liệu của bạn được tự động lưu.
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="cv-builder-page flex flex-col gap-7">
       <CandidatePageHeader
-        crumbs={[{ label: 'Trang chủ', to: '/dashboard' }, { label: 'Tạo CV' }]}
+        crumbs={[{ label: 'Trang chủ', to: isAuthenticated ? '/dashboard' : '/' }, { label: 'Tạo CV' }]}
         title="Tạo CV của bạn"
         subtitle="Điền thông tin, xem bản xem trước cập nhật tức thì và in hoặc lưu thành PDF khi đã sẵn sàng."
         status={(
@@ -168,6 +219,9 @@ const CvBuilderPage: React.FC = () => {
         )}
         actions={(
           <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={() => setStep('template')} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#d9d0c3] bg-[#fffdf7] px-3 text-xs font-bold text-[#514957] transition hover:bg-[#e9dff0]">
+              <span className={`${ICON} text-base`} aria-hidden="true">palette</span>Đổi mẫu
+            </button>
             <button type="button" onClick={resetCv} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#ad493b]/20 bg-[#f9d9d0]/40 px-3 text-xs font-bold text-[#ad493b] transition hover:bg-[#f9d9d0]">
               <span className={`${ICON} text-base`} aria-hidden="true">delete</span>Xóa CV
             </button>
