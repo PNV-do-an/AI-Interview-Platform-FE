@@ -63,3 +63,34 @@
     break-inside: avoid;
   }
 }
+
+/* Template: Modern */
+.cv-template-modern header {
+  border-color: #ee795f;
+}
+.cv-template-modern h1 {
+  color: #604273;
+}
+.cv-template-modern h2 {
+  color: #ee795f;
+}
+.cv-template-modern .rounded-full {
+  background: #e9dff0;
+  color: #604273;
+}
+
+/* Template: Minimal */
+.cv-template-minimal header {
+  border-color: #d9d0c3;
+}
+.cv-template-minimal h1 {
+  color: #28212e;
+  font-weight: 600;
+}
+.cv-template-minimal h2 {
+  color: #6f6675;
+}
+.cv-template-minimal .rounded-full {
+  background: #f3efe6;
+  color: #514957;
+}

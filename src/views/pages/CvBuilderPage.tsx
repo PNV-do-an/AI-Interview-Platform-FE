@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { adminButton, adminInputClass } from '../components/adminKit';
@@ -21,6 +21,15 @@ interface Education {
 }
 
 const createId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+
+type CvTemplate = 'classic' | 'modern' | 'minimal';
+const CV_STORAGE_KEY = 'cvBuilderData';
+
+const TEMPLATE_OPTIONS: Array<{ value: CvTemplate; label: string; description: string }> = [
+  { value: 'classic', label: 'Classic', description: 'Truyền thống, chuyên nghiệp' },
+  { value: 'modern', label: 'Modern', description: 'Hiện đại, năng động' },
+  { value: 'minimal', label: 'Minimal', description: 'Tối giản, thanh lịch' },
+];
 
 const Field: React.FC<{
   id: string;
@@ -65,6 +74,39 @@ const CvBuilderPage: React.FC = () => {
   const [skills, setSkills] = useState('');
   const [experiences, setExperiences] = useState<Experience[]>([]);
   const [education, setEducation] = useState<Education[]>([]);
+  const [template, setTemplate] = useState<CvTemplate>('classic');
+
+  // Khôi phục dữ liệu CV từ localStorage khi tải trang
+  useEffect(() => {
+    try {
+      const stored = window.localStorage.getItem(CV_STORAGE_KEY);
+      if (!stored) return;
+      const parsed = JSON.parse(stored);
+      if (parsed.name !== undefined) setName(parsed.name);
+      if (parsed.email !== undefined) setEmail(parsed.email);
+      if (parsed.phone !== undefined) setPhone(parsed.phone);
+      if (parsed.location !== undefined) setLocation(parsed.location);
+      if (parsed.title !== undefined) setTitle(parsed.title);
+      if (parsed.portfolio !== undefined) setPortfolio(parsed.portfolio);
+      if (parsed.summary !== undefined) setSummary(parsed.summary);
+      if (parsed.skills !== undefined) setSkills(parsed.skills);
+      if (Array.isArray(parsed.experiences)) setExperiences(parsed.experiences);
+      if (Array.isArray(parsed.education)) setEducation(parsed.education);
+      if (parsed.template) setTemplate(parsed.template);
+    } catch {
+      // Bỏ qua dữ liệu hỏng
+    }
+  }, []);
+
+  // Tự động lưu CV vào localStorage khi có thay đổi
+  useEffect(() => {
+    const data = { name, email, phone, location, title, portfolio, summary, skills, experiences, education, template };
+    try {
+      window.localStorage.setItem(CV_STORAGE_KEY, JSON.stringify(data));
+    } catch {
+      // Bỏ qua nếu localStorage bị chặn
+    }
+  }, [name, email, phone, location, title, portfolio, summary, skills, experiences, education, template]);
 
   const completion = useMemo(() => {
     const checks = [name, email, title, summary, skills, experiences.some((item) => item.role || item.company), education.some((item) => item.degree || item.school)];
@@ -82,6 +124,35 @@ const CvBuilderPage: React.FC = () => {
   const addExperience = () => setExperiences((current) => [...current, { id: createId(), role: '', company: '', period: '', details: '' }]);
   const addEducation = () => setEducation((current) => [...current, { id: createId(), degree: '', school: '', period: '' }]);
   const printCv = () => window.print();
+  const suggestSummary = () => {
+    const parts: string[] = [];
+    if (title.trim()) parts.push(`Chuyên gia ${title.trim()} với kinh nghiệm thực tiễn trong lĩnh vực.`);
+    if (skills.trim()) {
+      const skillList = skills.split(',').map((s) => s.trim()).filter(Boolean).slice(0, 5);
+      if (skillList.length) parts.push(`Thành thạo ${skillList.join(', ')}.`);
+    }
+    if (experiences.length > 0) {
+      const companies = experiences.map((e) => e.company).filter(Boolean).slice(0, 2);
+      if (companies.length) parts.push(`Đã làm việc tại ${companies.join(' và ')}.`);
+    }
+    if (parts.length === 0) parts.push('Nhập thông tin cá nhân, kỹ năng và kinh nghiệm để nhận gợi ý tóm tắt.');
+    setSummary(parts.join(' '));
+  };
+  const resetCv = () => {
+    if (!window.confirm('Xóa toàn bộ nội dung CV hiện tại?')) return;
+    setName(user?.fullName ?? '');
+    setEmail(user?.email ?? '');
+    setPhone('');
+    setLocation('');
+    setTitle('');
+    setPortfolio('');
+    setSummary('');
+    setSkills('');
+    setExperiences([]);
+    setEducation([]);
+    setTemplate('classic');
+    try { window.localStorage.removeItem(CV_STORAGE_KEY); } catch { /* ignore */ }
+  };
 
   return (
     <div className="cv-builder-page flex flex-col gap-7">
@@ -96,10 +167,32 @@ const CvBuilderPage: React.FC = () => {
           </span>
         )}
         actions={(
-          <button type="button" onClick={printCv} className={adminButton('primary', 'h-11')}>
-            <span className={`${ICON} text-[18px]`} aria-hidden="true">print</span>
-            In / lưu PDF
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" onClick={resetCv} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#ad493b]/20 bg-[#f9d9d0]/40 px-3 text-xs font-bold text-[#ad493b] transition hover:bg-[#f9d9d0]">
+              <span className={`${ICON} text-base`} aria-hidden="true">delete</span>Xóa CV
+            </button>
+            <div className="flex items-center gap-1 rounded-xl border border-[#d9d0c3] bg-[#fffdf7] p-1">
+              {TEMPLATE_OPTIONS.map((option) => (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => setTemplate(option.value)}
+                  title={option.description}
+                  className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    template === option.value
+                      ? 'bg-[#604273] text-[#fffdf7] shadow-sm'
+                      : 'text-[#514957] hover:bg-[#e9dff0]'
+                  }`}
+                >
+                  {option.label}
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={printCv} className={adminButton('primary', 'h-11')}>
+              <span className={`${ICON} text-[18px]`} aria-hidden="true">print</span>
+              In / lưu PDF
+            </button>
+          </div>
         )}
       />
 
@@ -119,16 +212,21 @@ const CvBuilderPage: React.FC = () => {
 
           <section className={`${CARD} flex flex-col gap-5 border border-[#28212e]/10 p-5 sm:p-6`}>
             <SectionTitle number="02" title="Giới thiệu" description="Tóm tắt thế mạnh và hướng đi nghề nghiệp trong vài câu." />
-            <label htmlFor="cv-summary" className="flex flex-col gap-2 text-xs font-semibold text-[#514957]">
-              Tóm tắt chuyên môn
-              <textarea
-                id="cv-summary"
-                className={`${adminInputClass} min-h-32 resize-y bg-[#fffdf7]`}
-                value={summary}
-                onChange={(event) => setSummary(event.target.value)}
-                placeholder="Ví dụ: Nhà thiết kế sản phẩm với 4 năm biến những quy trình phức tạp thành trải nghiệm số rõ ràng, dễ dùng..."
-              />
-            </label>
+            <div className="flex items-center justify-between gap-2">
+              <label htmlFor="cv-summary" className="flex flex-col gap-2 text-xs font-semibold text-[#514957]">
+                Tóm tắt chuyên môn
+              </label>
+              <button type="button" onClick={suggestSummary} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-[#604273]/20 bg-[#e9dff0]/60 px-2.5 text-[11px] font-bold text-[#604273] transition hover:bg-[#e9dff0]">
+                <span className={`${ICON} text-sm`} aria-hidden="true">auto_awesome</span>Gợi ý
+              </button>
+            </div>
+            <textarea
+              id="cv-summary"
+              className={`${adminInputClass} min-h-32 resize-y bg-[#fffdf7]`}
+              value={summary}
+              onChange={(event) => setSummary(event.target.value)}
+              placeholder="Ví dụ: Nhà thiết kế sản phẩm với 4 năm biến những quy trình phức tạp thành trải nghiệm số rõ ràng, dễ dùng..."
+            />
           </section>
 
           <section className={`${CARD} flex flex-col gap-5 border border-[#28212e]/10 p-5 sm:p-6`}>
@@ -186,7 +284,7 @@ const CvBuilderPage: React.FC = () => {
           </section>
 
           <div className="rounded-xl border border-[#604273]/15 bg-[#e9dff0]/55 p-4 text-xs leading-5 text-[#514957]">
-            <span className="font-bold text-[#604273]">Mẹo nhỏ:</span> Dùng số liệu cụ thể để làm nổi bật kết quả. CV chỉ được giữ trong phiên làm việc này; hãy in hoặc lưu PDF trước khi rời trang.
+            <span className="font-bold text-[#604273]">Mẹo nhỏ:</span> Dùng số liệu cụ thể để làm nổi bật kết quả. CV được tự động lưu trong trình duyệt; bạn có thể tiếp tục chỉnh sửa sau. Hãy in hoặc lưu PDF trước khi chia sẻ.
           </div>
         </div>
 
@@ -202,7 +300,7 @@ const CvBuilderPage: React.FC = () => {
               </button>
             </div>
 
-            <article className="cv-builder-preview-sheet mx-auto min-h-[700px] max-w-[760px] bg-[#fffdf7] p-6 sm:p-9 lg:p-10" aria-label="Bản xem trước CV được cập nhật theo nội dung biểu mẫu">
+            <article className={`cv-builder-preview-sheet mx-auto min-h-[700px] max-w-[760px] bg-[#fffdf7] p-6 sm:p-9 lg:p-10 cv-template-${template}`} aria-label="Bản xem trước CV được cập nhật theo nội dung biểu mẫu">
               <header className="border-b-2 border-[#604273] pb-5">
                 <p className="m-0 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#ee795f]">Career profile / Vietnam</p>
                 <h1 className="mt-3 break-words text-3xl font-bold leading-tight tracking-[-0.045em] text-[#28212e] sm:text-4xl">{name.trim() || 'Tên của bạn'}</h1>
