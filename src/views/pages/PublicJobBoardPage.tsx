@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { JobSummary } from '../../models/Program.model';
+import PublicShell from '../layout/PublicShell';
 import ProgramService from '../../services/program.service';
 import '../components/mockup.css';
 
@@ -728,8 +729,9 @@ const PublicJobBoardPage: React.FC = () => {
   const gridClass = view === 'grid' ? 'grid grid-cols-1 xl:grid-cols-2 gap-space-md' : 'grid grid-cols-1 gap-space-md';
 
   return (
-    <div className="mockup-root bg-surface min-h-[calc(100vh-14rem)]">
-      <div className="flex flex-col w-full">
+    <PublicShell>
+      <div className="mockup-root bg-surface">
+        <div className="flex flex-col w-full">
         <section className="relative w-full overflow-hidden bg-surface-container-low px-margin py-space-xl">
           <div className="absolute -right-20 -top-20 h-96 w-96 rounded-full bg-primary/5 blur-3xl pointer-events-none" />
           <div className="absolute left-1/4 -bottom-32 h-80 w-80 rounded-full bg-secondary-container/20 blur-3xl pointer-events-none" />
@@ -1261,6 +1263,7 @@ const PublicJobBoardPage: React.FC = () => {
         </section>
       </div>
     </div>
+    </PublicShell>
   );
 };
 
