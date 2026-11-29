@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useOrderController } from '../../controllers/useOrderController';
+import { startPayosCheckout } from '../../services/checkout.service';
 import { formatVnd, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from '../../models/Order.model';
 import ConfirmDialog from '../components/ConfirmDialog';
 
@@ -16,18 +17,30 @@ const statusTone: Record<string, string> = {
 
 const MyOrdersPage: React.FC = () => {
   const {
-    orders, loading, error, successMsg,
-    fetchMyOrders, payOrder, cancelOrder, clearMessages,
+    orders, loading, error: controllerError, successMsg,
+    fetchMyOrders, cancelOrder, clearMessages,
   } = useOrderController();
+  const [localError, setLocalError] = useState('');
+  const error = localError || controllerError;
 
   useEffect(() => { fetchMyOrders(); }, [fetchMyOrders]);
 
   const [cancelId, setCancelId] = useState<number | null>(null);
+  const [busyOrder, setBusyOrder] = useState<number | null>(null);
 
   const handlePay = async (id: number) => {
+    if (busyOrder !== null) return;
     clearMessages();
-    const ok = await payOrder(id);
-    if (ok) fetchMyOrders();
+    setLocalError('');
+    const order = orders.find((o) => o.id === id);
+    if (!order) return;
+    setBusyOrder(id);
+    try {
+      const result = await startPayosCheckout(order);
+      if (!result.ok) setLocalError(result.error || 'Không lấy được liên kết thanh toán.');
+    } finally {
+      setBusyOrder(null);
+    }
   };
 
   const runCancel = async () => {
@@ -162,10 +175,10 @@ const MyOrdersPage: React.FC = () => {
                     <td className="px-5 py-3 text-right">
                       {order.status === 'PENDING' ? (
                         <div className="inline-flex items-center gap-2">
-                          <button onClick={() => handlePay(order.id)} className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-60">
-                            Thanh toán
+                          <button onClick={() => handlePay(order.id)} disabled={busyOrder === order.id} className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-60">
+                            {busyOrder === order.id ? 'Đang chuyển...' : 'Thanh toán'}
                           </button>
-                          <button onClick={() => setCancelId(order.id)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-60">
+                          <button onClick={() => setCancelId(order.id)} disabled={busyOrder === order.id} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60">
                             Huỷ
                           </button>
                         </div>

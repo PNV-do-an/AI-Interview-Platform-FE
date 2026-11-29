@@ -83,8 +83,8 @@ const MyBookingsPage: React.FC = () => {
               to="/payments"
               className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 no-underline shadow-sm transition-transform hover:-translate-y-0.5"
             >
-              <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
-              Ví & thanh toán
+              <span className="material-symbols-outlined text-[18px]">payments</span>
+              Thanh toán
             </Link>
           </div>
         </div>
@@ -128,7 +128,7 @@ const MyBookingsPage: React.FC = () => {
           <p className="m-0 text-sm font-semibold text-slate-700">Chưa có booking nào</p>
           <p className="m-0 text-xs text-slate-500">Đặt lịch phỏng vấn với mentor để bắt đầu rèn luyện.</p>
           <Link to="/payments" className={`${BTN_PRIMARY} mt-2`}>
-            <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
+            <span className="material-symbols-outlined text-[18px]">payments</span>
             Xem thanh toán
           </Link>
         </div>

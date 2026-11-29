@@ -41,7 +41,6 @@ import StudyProgramDetailPage from './views/pages/StudyProgramDetailPage';
 import PackagesPage from './views/pages/PackagesPage';
 import PublicPricingPage from './views/pages/PublicPricingPage';
 import MyOrdersPage from './views/pages/MyOrdersPage';
-import WalletPage from './views/pages/WalletPage';
 import PaymentResultPage from './views/pages/PaymentResultPage';
 import PaymentsPage from './views/pages/PaymentsPage';
 // TẠM TẮT (24/11/2026): luồng booking/mentor.
@@ -123,7 +122,6 @@ const App: React.FC = () => {
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/payments" element={<PaymentsPage />} />
               <Route path="/packages" element={<PackagesPage />} />
-              <Route path="/wallet" element={<WalletPage />} />
               {/* payOS redirect về sau khi thanh toán (BE verify rồi 302 tới đây). */}
               <Route path="/payment/payos/result" element={<PaymentResultPage />} />
               <Route path="/employers/:id/reviews" element={<EmployerReviewsPage />} />

@@ -15,13 +15,12 @@ const NAV_ITEMS: PortalNavItem[] = [
   // { to: '/my-interviews', label: 'Lịch phỏng vấn' },
   { to: '/mock-interviews', label: 'Luyện AI' },
   { to: '/cv-builder', label: 'Tạo CV' },
-  { to: '/payments', label: 'Ví & thanh toán' },
+  { to: '/payments', label: 'Thanh toán' },
 ];
 
 const QUICK_LINKS = [
   { label: 'Tạo CV', to: '/cv-builder' },
   { label: 'Hồ sơ & CV', to: '/my-profile' },
-  { label: 'Nạp tiền vào ví', to: '/wallet' },
   { label: 'Gói dịch vụ & nâng cấp', to: '/packages' },
   { label: 'Thư xin việc', to: '/cover-letters' },
   { label: 'Lộ trình ôn tập', to: '/study' },

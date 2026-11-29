@@ -4,10 +4,8 @@ import { useAuth } from '../../context/AuthContext';
 import { useCandidateController } from '../../controllers/useCandidateController';
 import { useMockInterviewController } from '../../controllers/useMockInterviewController';
 import ProgramService from '../../services/program.service';
-import PaymentService from '../../services/payment.service';
 import OrderService from '../../services/order.service';
 import { APPLICATION_STATUS_LABELS, Application, JobSummary } from '../../models/Program.model';
-import { Wallet } from '../../models/Payment.model';
 import { Order, formatVnd } from '../../models/Order.model';
 import { InterviewSession } from '../../models/Interview.model';
 import { parseServerTimestamp } from '../../utils/date';
@@ -96,15 +94,11 @@ const CandidateDashboard: React.FC = () => {
   const candidate = useCandidateController();
   const mock = useMockInterviewController();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
-  const [wallet, setWallet] = useState<Wallet | null>(null);
 
   useEffect(() => {
     candidate.fetchMyApplications(0);
     candidate.fetchProfile();
     mock.fetchMySessions(0);
-    PaymentService.getWallet()
-      .then((res) => setWallet(res.data.data ?? null))
-      .catch(() => { /* khối ví vẫn hiển thị nút nạp/thanh toán khi API lỗi */ });
     ProgramService.searchJobs({ page: 0, size: 5 })
       .then((res) => setJobs(res.data.data?.content ?? []))
       .catch(() => { /* khối việc làm tự ẩn khi không tải được, không chặn phần còn lại */ });
@@ -459,23 +453,21 @@ const CandidateDashboard: React.FC = () => {
 
         {/* ============ CỘT PHẢI (4 cột) ============ */}
         <div className="flex flex-col gap-space-lg lg:col-span-4">
-          {/* Ví & thanh toán */}
+          {/* Thanh toán & đơn hàng */}
           <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <div className="relative overflow-hidden bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-600 px-5 py-4 text-white">
               <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-white/10 blur-xl" />
               <div className="relative flex items-center justify-between gap-2">
                 <span className="flex items-center gap-2 text-sm font-semibold">
-                  <span className="material-symbols-outlined text-[20px]">account_balance_wallet</span>
-                  Ví &amp; thanh toán
+                  <span className="material-symbols-outlined text-[20px]">payments</span>
+                  Thanh toán &amp; đơn hàng
                 </span>
                 <Link to="/payments" className="text-xs font-semibold text-indigo-100 no-underline hover:text-white">
                   Chi tiết →
                 </Link>
               </div>
-              <p className="relative m-0 mt-3 text-[11px] font-medium uppercase tracking-wide text-indigo-200">Số dư khả dụng</p>
-              <p className="relative m-0 text-2xl font-bold tracking-tight">
-                {wallet ? formatVnd(wallet.availableBalance) : '—'}
-              </p>
+              <p className="relative m-0 mt-3 text-[11px] font-medium uppercase tracking-wide text-indigo-200">payOS</p>
+              <p className="relative m-0 text-2xl font-bold tracking-tight">Thanh toán trực tiếp</p>
             </div>
             <div className="flex flex-col gap-3 p-4">
               <Link
@@ -493,11 +485,11 @@ const CandidateDashboard: React.FC = () => {
               </Link>
               <div className="grid grid-cols-2 gap-2">
                 <Link
-                  to="/wallet"
+                  to="/packages"
                   className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white no-underline transition-colors hover:bg-indigo-700"
                 >
-                  <span className="material-symbols-outlined text-[18px]">add_card</span>
-                  Nạp tiền
+                  <span className="material-symbols-outlined text-[18px]">workspace_premium</span>
+                  Nâng cấp
                 </Link>
                 <Link
                   to="/payments"
@@ -615,7 +607,7 @@ const ROLE_LINKS: Record<string, { to: string; label: string; description: strin
     { to: '/jobs/new', label: 'Đăng tin mới', description: 'Tạo tin tuyển dụng mới', icon: 'add' },
     // TẠM TẮT (24/11/2026): đặt lịch phỏng vấn
     // { to: '/my-slots', label: 'Lịch trống', description: 'Khung giờ phỏng vấn bạn mở cho ứng viên', icon: 'event' },
-    { to: '/payments', label: 'Ví & thanh toán', description: 'Nạp tiền, mua gói và theo dõi giao dịch', icon: 'account_balance_wallet' },
+    { to: '/payments', label: 'Thanh toán', description: 'Mua gói và theo dõi giao dịch', icon: 'payments' },
     { to: '/packages', label: 'Gói dịch vụ', description: 'Mua lượt đăng tin và lượt phỏng vấn', icon: 'deployed_code' },
     { to: '/my-orders', label: 'Đơn hàng', description: 'Lịch sử thanh toán các gói dịch vụ', icon: 'receipt_long' },
   ],
@@ -630,13 +622,9 @@ const ROLE_LINKS: Record<string, { to: string; label: string; description: strin
 const WorkspaceDashboard: React.FC = () => {
   const { user } = useAuth();
   const role = user?.role ?? '';
-  const [wallet, setWallet] = useState<Wallet | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
 
   useEffect(() => {
-    PaymentService.getWallet()
-      .then((res) => setWallet(res.data.data ?? null))
-      .catch(() => { /* ví vẫn hiển thị nút nạp/thanh toán khi API lỗi */ });
     OrderService.getMyOrders()
       .then((res) => setOrders(res.data.data ?? []))
       .catch(() => { /* danh sách đơn để trống khi chưa có dữ liệu */ });
@@ -673,7 +661,7 @@ const WorkspaceDashboard: React.FC = () => {
         eyebrow: 'Talent / hiring workspace',
         description: 'Quản lý tin tuyển dụng, thanh toán và các công cụ cần thiết cho đội ngũ tuyển dụng.',
         primary: { to: '/jobs/new', label: 'Đăng tin mới', icon: 'add' },
-        secondary: { to: '/payments', label: 'Ví & thanh toán', icon: 'account_balance_wallet' },
+        secondary: { to: '/payments', label: 'Thanh toán', icon: 'payments' },
       };
 
   return (
@@ -712,20 +700,20 @@ const WorkspaceDashboard: React.FC = () => {
         </div>
       </section>
 
-      {/* Wallet summary */}
+      {/* Thanh toán summary */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         {[
-          {
-            label: 'Số dư khả dụng',
-            value: wallet ? formatVnd(wallet.availableBalance) : '—',
-            icon: 'account_balance_wallet',
-            tone: 'bg-[#e9dff0] text-[#604273]',
-          },
           {
             label: 'Đơn chờ thanh toán',
             value: `${pendingOrders.length} đơn`,
             icon: 'receipt_long',
             tone: 'bg-[#f6d0c5] text-[#7b392d]',
+          },
+          {
+            label: 'Tổng đã thanh toán',
+            value: formatVnd(paidTotal),
+            icon: 'payments',
+            tone: 'bg-[#e9dff0] text-[#604273]',
           },
         ].map((item) => (
           <div key={item.label} className="flex items-start gap-3 rounded-2xl border border-[#d9d0c3] bg-[#fffdf7] p-5 shadow-[3px_3px_0_#e2d9cc]">
@@ -741,27 +729,20 @@ const WorkspaceDashboard: React.FC = () => {
       </div>
 
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* Wallet actions */}
+        {/* Thanh toán */}
         <section className="overflow-hidden rounded-2xl border border-[#d9d0c3] bg-[#fffdf7] shadow-[3px_3px_0_#e2d9cc] lg:col-span-4">
           <div className="border-b border-[#d9d0c3] bg-[#e9dff0] px-5 py-4 text-[#28212e]">
             <div className="flex items-center gap-2 text-sm font-bold">
-              <span className="material-symbols-outlined text-[20px] text-[#604273]" aria-hidden="true">account_balance_wallet</span>
-              Ví &amp; thanh toán
+              <span className="material-symbols-outlined text-[20px] text-[#604273]" aria-hidden="true">payments</span>
+              Thanh toán
             </div>
             <p className="m-0 mt-3 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#6f6675]">Tổng đã thanh toán</p>
             <p className="m-0 text-2xl font-bold tracking-tight text-[#604273]">{formatVnd(paidTotal)}</p>
           </div>
           <div className="flex flex-col gap-2 p-4">
             <Link
-              to="/wallet"
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#604273] px-4 text-sm font-semibold text-[#fffdf7] no-underline transition-colors hover:bg-[#492f59]"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">add_card</span>
-              Nạp tiền vào ví
-            </Link>
-            <Link
               to="/packages"
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#d9d0c3] bg-[#fffdf7] px-4 text-sm font-semibold text-[#514957] no-underline transition-colors hover:border-[#604273]/40 hover:text-[#604273]"
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#604273] px-4 text-sm font-semibold text-[#fffdf7] no-underline transition-colors hover:bg-[#492f59]"
             >
               <span className="material-symbols-outlined text-[18px]" aria-hidden="true">inventory_2</span>
               Mua gói dịch vụ

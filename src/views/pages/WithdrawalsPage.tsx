@@ -2,7 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import PaymentService from '../../services/payment.service';
 import { Withdrawal, WithdrawalRequest } from '../../models/Payment.model';
-import { formatVnd } from '../../models/Order.model';
 
 const CARD = 'rounded-2xl border border-slate-200 bg-white shadow-sm';
 const BTN_PRIMARY =
@@ -63,8 +62,8 @@ const WithdrawalsPage: React.FC = () => {
             </p>
           </div>
           <Link to="/payments" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 no-underline shadow-sm transition-transform hover:-translate-y-0.5">
-            <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
-            Ví & thanh toán
+            <span className="material-symbols-outlined text-[18px]">payments</span>
+            Thanh toán
           </Link>
         </div>
       </section>

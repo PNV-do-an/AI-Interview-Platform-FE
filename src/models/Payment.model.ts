@@ -1,20 +1,3 @@
-export interface Wallet {
-  availableBalance: number;
-  pendingBalance: number;
-  escrowBalance: number;
-}
-
-export interface TopupRequest {
-  amount: number;
-  idempotencyKey: string;
-}
-
-export interface TopupWebhookRequest {
-  userId: number;
-  amount: number;
-  providerTxId: string;
-}
-
 /** payOS là cổng thanh toán duy nhất (BE: POST /api/v1/payment/payos/create). */
 export type PaymentProvider = 'PAYOS';
 

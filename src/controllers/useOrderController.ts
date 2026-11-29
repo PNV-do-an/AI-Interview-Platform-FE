@@ -112,22 +112,6 @@ export const useOrderController = () => {
     }
   }, []);
 
-  const payOrder = useCallback(async (id: number) => {
-    clearMessages();
-    setLoading(true);
-    try {
-      const res = await OrderService.payOrder(id);
-      setSuccessMsg('Thanh toán thành công — email xác nhận đã gửi');
-      setCurrentOrder(res.data.data!);
-      return true;
-    } catch (e: any) {
-      setError(e.response?.data?.message || 'Thanh toán thất bại');
-      return false;
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   const cancelOrder = useCallback(async (id: number) => {
     clearMessages();
     try {
@@ -145,7 +129,7 @@ export const useOrderController = () => {
     loading, error, successMsg,
     fetchPackages, fetchAllPackages, createPackage, updatePackage,
     togglePackageActive, deletePackage,
-    createOrder, fetchMyOrders, fetchAllOrders, payOrder, cancelOrder,
+    createOrder, fetchMyOrders, fetchAllOrders, cancelOrder,
     clearMessages,
   };
 };
