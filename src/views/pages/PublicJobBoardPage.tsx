@@ -427,7 +427,7 @@ const JobCard: React.FC<{
                   verified
                 </span>
               </div>
-              <h3 className="font-headline-sm text-headline-sm text-on-surface group-hover:text-primary transition-colors font-bold mt-0.5">
+              <h3 className="font-headline-sm text-headline-sm text-on-surface group-hover:text-primary transition-colors font-bold mt-0.5 line-clamp-2">
                 <Link to={`/jobs/${job.id}`} className="no-underline text-inherit">
                   {job.title}
                 </Link>
@@ -465,8 +465,8 @@ const JobCard: React.FC<{
           )}
         </div>
 
-        <div className="flex flex-wrap gap-1.5 mb-space-md">
-          {job.skills.map((skill) => (
+        <div className="flex flex-wrap gap-1.5 mb-space-md min-h-[28px]">
+          {job.skills.slice(0, 3).map((skill) => (
             <span
               key={skill}
               className="px-2 py-0.5 rounded-md bg-surface-container font-label-sm text-label-sm text-on-surface"
@@ -474,6 +474,11 @@ const JobCard: React.FC<{
               {skill}
             </span>
           ))}
+          {job.skills.length > 3 && (
+            <span className="px-2 py-0.5 rounded-md bg-surface-container font-label-sm text-label-sm text-on-surface-variant">
+              +{job.skills.length - 3}
+            </span>
+          )}
         </div>
 
         <div className="flex items-center gap-2 p-2 rounded-lg bg-surface-container-low text-primary text-body-sm font-body-sm mb-space-md">
