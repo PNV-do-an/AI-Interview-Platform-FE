@@ -3,6 +3,7 @@ import { ApiResponse } from '../models/Api.model';
 import {
   AuditLog, PagedResponse, ProfileUpdateResult, Role, UserActivityRow, UserDetail, UserStats, UserSummary,
 } from '../models/User.model';
+import { CvTemplate, CvTemplateSavePayload } from '../models/Cv.model';
 import {
   AdminSettings, BulkRoleChangeRequest, BulkUserActionResult, CategoryGroupsResponse, DashboardRange, DashboardResponse,
   JobReviewRequest, JobStatusCode, LockAccountRequest, ModerationAction, ModerationHistoryRow,
@@ -187,6 +188,22 @@ const AdminService = {
   /** Read-only (guard ADMIN): 4 nhóm phân loại employers thực nhập trên tin chưa xóa, giá trịBusyest first. */
   getCategories: () =>
     httpService.get<ApiResponse<CategoryGroupsResponse>>(`${BASE}/categories`),
+
+  // --- CV templates (ADMIN-only) ---
+  getCvTemplates: (params?: { search?: string; active?: boolean }) =>
+    httpService.get<ApiResponse<CvTemplate[]>>(`${BASE}/cv-templates`, { params }),
+
+  createCvTemplate: (body: CvTemplateSavePayload) =>
+    httpService.post<ApiResponse<CvTemplate>>(`${BASE}/cv-templates`, body),
+
+  updateCvTemplate: (id: string, body: CvTemplateSavePayload) =>
+    httpService.put<ApiResponse<CvTemplate>>(`${BASE}/cv-templates/${id}`, body),
+
+  changeCvTemplateStatus: (id: string, active: boolean) =>
+    httpService.patch<ApiResponse<CvTemplate>>(`${BASE}/cv-templates/${id}/status`, undefined, { params: { active } }),
+
+  deleteCvTemplate: (id: string) =>
+    httpService.delete<ApiResponse<void>>(`${BASE}/cv-templates/${id}`),
 };
 
 export default AdminService;

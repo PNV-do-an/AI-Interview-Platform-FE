@@ -12,6 +12,7 @@ import DashboardPage from './views/pages/DashboardPage';
 import AdminUserManagementPage from './views/pages/AdminUserManagementPage';
 import AdminAuditLogPage from './views/pages/AdminAuditLogPage';
 import AdminCategoryPage from './views/pages/AdminCategoryPage';
+import AdminCvTemplatePage from './views/pages/AdminCvTemplatePage';
 import UnauthorizedPage from './views/pages/UnauthorizedPage';
 import ForgotPasswordPage from './views/pages/ForgotPasswordPage';
 import ResetPasswordPage from './views/pages/ResetPasswordPage';
@@ -194,6 +195,7 @@ const App: React.FC = () => {
                 <Route path="/admin/users" element={<AdminUserManagementPage />} />
                 <Route path="/admin/users/:id" element={<AdminUserDetailPage />} />
                 <Route path="/admin/categories" element={<AdminCategoryPage />} />
+                <Route path="/admin/cv-templates" element={<AdminCvTemplatePage />} />
                 <Route path="/admin/audit" element={<AdminAuditLogPage />} />
                 <Route path="/admin/settings" element={<AdminSystemSettingsPage />} />
                 <Route path="/admin/account" element={<AdminAccountSettingsPage />} />

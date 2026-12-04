@@ -1,12 +1,17 @@
 import { useCallback, useState } from 'react';
 import CvService from '../services/cv.service';
-import { CoverLetter, CvParseResponse, CvSkillItem } from '../models/Cv.model';
+import {
+  CoverLetter, CvParseResponse, CvSkillItem, CvTemplate, GeneratedCv, GeneratedCvSavePayload,
+} from '../models/Cv.model';
 
 export const useCvController = () => {
   const [cv, setCv] = useState<CvParseResponse | null>(null);
   const [cvSkills, setCvSkills] = useState<CvSkillItem[]>([]);
   const [letters, setLetters] = useState<CoverLetter[]>([]);
   const [current, setCurrent] = useState<CoverLetter | null>(null);
+  const [templates, setTemplates] = useState<CvTemplate[]>([]);
+  const [generatedCvs, setGeneratedCvs] = useState<GeneratedCv[]>([]);
+  const [currentGeneratedCv, setCurrentGeneratedCv] = useState<GeneratedCv | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -28,6 +33,27 @@ export const useCvController = () => {
       setCvSkills(res.data.data ?? []);
     } catch (e: any) {
       setError(e.response?.data?.message || 'Không tải được danh sách kỹ năng');
+    }
+  }, []);
+
+  /** Public endpoint; trả [] khi lỗi để builder dùng fallback tĩnh. */
+  const fetchTemplates = useCallback(async () => {
+    try {
+      const res = await CvService.getTemplates();
+      const list = res.data.data ?? [];
+      setTemplates(list);
+      return list;
+    } catch {
+      return [];
+    }
+  }, []);
+
+  const fetchGeneratedCvs = useCallback(async () => {
+    try {
+      const res = await CvService.getMyGeneratedCvs();
+      setGeneratedCvs(res.data.data ?? []);
+    } catch (e: any) {
+      setError(e.response?.data?.message || 'Không tải được danh sách CV đã lưu');
     }
   }, []);
 
@@ -56,6 +82,45 @@ export const useCvController = () => {
       return true;
     } catch (e: any) {
       setError(e.response?.data?.message || 'Cập nhật vị trí mục tiêu thất bại');
+      return false;
+    }
+  }, []);
+
+  const saveGeneratedCv = useCallback(async (body: GeneratedCvSavePayload, id?: number) => {
+    clearMessages();
+    setLoading(true);
+    try {
+      const res = id
+        ? await CvService.updateGeneratedCv(id, body)
+        : await CvService.saveGeneratedCv(body);
+      const saved = res.data.data ?? null;
+      setCurrentGeneratedCv(saved);
+      setSuccessMsg(res.data.message || 'Đã lưu CV');
+      if (saved) {
+        setGeneratedCvs((currentList) => {
+          const rest = currentList.filter((item) => item.id !== saved.id);
+          return [saved, ...rest];
+        });
+      }
+      return saved;
+    } catch (e: any) {
+      setError(e.response?.data?.message || 'Lưu CV thất bại');
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  const deleteGeneratedCv = useCallback(async (id: number) => {
+    clearMessages();
+    try {
+      await CvService.deleteGeneratedCv(id);
+      setGeneratedCvs((currentList) => currentList.filter((item) => item.id !== id));
+      setCurrentGeneratedCv((currentCv) => (currentCv?.id === id ? null : currentCv));
+      setSuccessMsg('Đã xóa CV');
+      return true;
+    } catch (e: any) {
+      setError(e.response?.data?.message || 'Xóa CV thất bại');
       return false;
     }
   }, []);
@@ -107,9 +172,10 @@ export const useCvController = () => {
   }, []);
 
   return {
-    cv, cvSkills, letters, current,
+    cv, cvSkills, letters, current, templates, generatedCvs, currentGeneratedCv,
     loading, error, successMsg,
-    fetchMyCv, fetchMySkills, uploadCv, updateTargetPosition,
+    fetchMyCv, fetchMySkills, fetchTemplates, fetchGeneratedCvs, uploadCv, updateTargetPosition,
+    saveGeneratedCv, deleteGeneratedCv, setCurrentGeneratedCv,
     generateLetter, fetchMyLetters, updateLetter, deleteLetter, clearMessages,
   };
 };

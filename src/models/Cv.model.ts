@@ -65,6 +65,79 @@ export const PROFICIENCY_LABELS: Record<ProficiencyLevel, string> = {
   EXPERT: 'Chuyên gia',
 };
 
+/** Template CV do admin quản lý (GET /api/v1/cv/templates). */
+export type CvLayoutKey = 'classic' | 'modern' | 'minimal';
+
+export interface CvTemplate {
+  id: string;
+  name: string;
+  description: string | null;
+  layoutKey: CvLayoutKey | string;
+  active?: boolean;
+  sortOrder?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+/** Body POST/PUT /api/v1/admin/cv-templates. `id` chỉ gửi khi tạo mới. */
+export interface CvTemplateSavePayload {
+  id?: string;
+  name: string;
+  description?: string;
+  layoutKey: CvLayoutKey | string;
+  active?: boolean;
+  sortOrder?: number;
+}
+
+/** Dữ liệu form builder lưu trong generated_cvs.data. */
+export interface CvBuilderExperience {
+  id: string;
+  role: string;
+  company: string;
+  period: string;
+  details: string;
+}
+
+export interface CvBuilderEducation {
+  id: string;
+  degree: string;
+  school: string;
+  period: string;
+}
+
+export interface CvBuilderData {
+  name: string;
+  email: string;
+  phone: string;
+  location: string;
+  title: string;
+  portfolio: string;
+  summary: string;
+  skills: string;
+  experiences: CvBuilderExperience[];
+  education: CvBuilderEducation[];
+}
+
+/** GET/POST/PUT /api/v1/generated-cvs — CV builder hoặc CV AI đã lưu. */
+export interface GeneratedCv {
+  id: number;
+  templateId: string;
+  title: string | null;
+  content: string | null;
+  data: CvBuilderData | null;
+  jobId?: number;
+  jobTitle?: string;
+  companyName?: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface GeneratedCvSavePayload {
+  templateId: string;
+  title?: string;
+  data: CvBuilderData;
+}
+
 export interface CoverLetter {
   id: number;
   title: string;

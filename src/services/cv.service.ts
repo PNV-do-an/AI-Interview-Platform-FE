@@ -1,8 +1,11 @@
 import httpService from './http.service';
 import { ApiResponse } from '../models/Api.model';
-import { CoverLetter, CvParseResponse, CvSkillItem } from '../models/Cv.model';
+import {
+  CoverLetter, CvParseResponse, CvSkillItem, CvTemplate, GeneratedCv, GeneratedCvSavePayload,
+} from '../models/Cv.model';
 
 const CV = '/api/v1/cv';
+const GENERATED = '/api/v1/generated-cvs';
 const LETTERS = '/api/v1/cover-letters';
 
 const CvService = {
@@ -25,6 +28,25 @@ const CvService = {
 
   getMySkills: () =>
     httpService.get<ApiResponse<CvSkillItem[]>>(`${CV}/skills`),
+
+  /** Public: builder vẫn dùng được trước khi đăng nhập. */
+  getTemplates: () =>
+    httpService.get<ApiResponse<CvTemplate[]>>(`${CV}/templates`),
+
+  getMyGeneratedCvs: () =>
+    httpService.get<ApiResponse<GeneratedCv[]>>(`${GENERATED}/my`),
+
+  getGeneratedCv: (id: number) =>
+    httpService.get<ApiResponse<GeneratedCv>>(`${GENERATED}/${id}`),
+
+  saveGeneratedCv: (body: GeneratedCvSavePayload) =>
+    httpService.post<ApiResponse<GeneratedCv>>(GENERATED, body),
+
+  updateGeneratedCv: (id: number, body: GeneratedCvSavePayload) =>
+    httpService.put<ApiResponse<GeneratedCv>>(`${GENERATED}/${id}`, body),
+
+  deleteGeneratedCv: (id: number) =>
+    httpService.delete<ApiResponse<void>>(`${GENERATED}/${id}`),
 
   generateLetter: (body: { jobId?: number; cvId?: number; title: string }) =>
     httpService.post<ApiResponse<CoverLetter>>(`${LETTERS}/generate`, body),

@@ -1,34 +1,23 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { adminButton, adminInputClass } from '../components/adminKit';
+import { useCvController } from '../../controllers/useCvController';
+import {
+  CvBuilderData, CvBuilderEducation, CvBuilderExperience, CvTemplate, GeneratedCv, GeneratedCvSavePayload,
+} from '../../models/Cv.model';
+import { adminButton, adminInputClass, fmtServer } from '../components/adminKit';
 import { CARD, CandidatePageHeader, ICON } from '../components/candidateKit';
 import './CvBuilderPage.css';
 
-interface Experience {
-  id: string;
-  role: string;
-  company: string;
-  period: string;
-  details: string;
-}
-
-interface Education {
-  id: string;
-  degree: string;
-  school: string;
-  period: string;
-}
-
 const createId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
-type CvTemplate = 'classic' | 'modern' | 'minimal';
 const CV_STORAGE_KEY = 'cvBuilderData';
 
-const TEMPLATE_OPTIONS: Array<{ value: CvTemplate; label: string; description: string }> = [
-  { value: 'classic', label: 'Classic', description: 'Truyền thống, chuyên nghiệp' },
-  { value: 'modern', label: 'Modern', description: 'Hiện đại, năng động' },
-  { value: 'minimal', label: 'Minimal', description: 'Tối giản, thanh lịch' },
+/** Dùng khi API template lỗi/chưa migrate để builder vẫn chạy được. */
+const FALLBACK_TEMPLATES: CvTemplate[] = [
+  { id: 'classic', name: 'Classic', description: 'Truyền thống, chuyên nghiệp', layoutKey: 'classic', active: true, sortOrder: 10 },
+  { id: 'modern', name: 'Modern', description: 'Hiện đại, năng động', layoutKey: 'modern', active: true, sortOrder: 20 },
+  { id: 'minimal', name: 'Minimal', description: 'Tối giản, thanh lịch', layoutKey: 'minimal', active: true, sortOrder: 30 },
 ];
 
 const Field: React.FC<{
@@ -62,8 +51,31 @@ const SectionTitle: React.FC<{ number: string; title: string; description: strin
   </div>
 );
 
+const Notice: React.FC<{ tone: 'error' | 'success' | 'info'; children: React.ReactNode }> = ({ tone, children }) => {
+  const tones = {
+    error: 'border-[#ad493b]/25 bg-[#f9d9d0]/50 text-[#ad493b]',
+    success: 'border-[#39431b]/20 bg-[#e7f4b7]/60 text-[#39431b]',
+    info: 'border-[#604273]/20 bg-[#e9dff0]/60 text-[#514957]',
+  };
+  const icons = { error: 'error', success: 'check_circle', info: 'info' };
+  return (
+    <div className={`flex items-start gap-2 rounded-xl border px-4 py-3 text-xs leading-5 ${tones[tone]}`} role="status">
+      <span className={`${ICON} text-base`} aria-hidden="true">{icons[tone]}</span>
+      <div>{children}</div>
+    </div>
+  );
+};
+
 const CvBuilderPage: React.FC = () => {
   const { user, isAuthenticated } = useAuth();
+  const {
+    templates, generatedCvs, currentGeneratedCv, loading, error, successMsg,
+    fetchTemplates, fetchGeneratedCvs, saveGeneratedCv, deleteGeneratedCv,
+    setCurrentGeneratedCv, clearMessages,
+  } = useCvController();
+  // Endpoint lưu CV chỉ dành cho ROLE_USER; employer/admin vẫn dùng builder + in PDF.
+  const canSave = isAuthenticated && user?.role === 'ROLE_USER';
+
   const [name, setName] = useState(user?.fullName ?? '');
   const [email, setEmail] = useState(user?.email ?? '');
   const [phone, setPhone] = useState('');
@@ -72,12 +84,14 @@ const CvBuilderPage: React.FC = () => {
   const [portfolio, setPortfolio] = useState('');
   const [summary, setSummary] = useState('');
   const [skills, setSkills] = useState('');
-  const [experiences, setExperiences] = useState<Experience[]>([]);
-  const [education, setEducation] = useState<Education[]>([]);
-  const [template, setTemplate] = useState<CvTemplate>('classic');
+  const [experiences, setExperiences] = useState<CvBuilderExperience[]>([]);
+  const [education, setEducation] = useState<CvBuilderEducation[]>([]);
+  const [templateId, setTemplateId] = useState('classic');
   const [step, setStep] = useState<'template' | 'builder'>('template');
+  const [authNotice, setAuthNotice] = useState(false);
+  const [localError, setLocalError] = useState('');
 
-  // Khôi phục dữ liệu CV từ localStorage khi tải trang
+  // Khôi phục bản nháp từ localStorage khi tải trang.
   useEffect(() => {
     try {
       const stored = window.localStorage.getItem(CV_STORAGE_KEY);
@@ -93,38 +107,62 @@ const CvBuilderPage: React.FC = () => {
       if (parsed.skills !== undefined) setSkills(parsed.skills);
       if (Array.isArray(parsed.experiences)) setExperiences(parsed.experiences);
       if (Array.isArray(parsed.education)) setEducation(parsed.education);
-      if (parsed.template) setTemplate(parsed.template);
+      // `template` là khóa cũ trước khi template do admin quản lý.
+      if (parsed.templateId) setTemplateId(parsed.templateId);
+      else if (parsed.template) setTemplateId(parsed.template);
     } catch {
-      // Bỏ qua dữ liệu hỏng
+      // Bỏ qua dữ liệu hỏng.
     }
   }, []);
 
-  // Tự động lưu CV vào localStorage khi có thay đổi
+  // Tự động lưu bản nháp vào localStorage khi có thay đổi.
   useEffect(() => {
-    const data = { name, email, phone, location, title, portfolio, summary, skills, experiences, education, template };
+    const data = { name, email, phone, location, title, portfolio, summary, skills, experiences, education, templateId };
     try {
       window.localStorage.setItem(CV_STORAGE_KEY, JSON.stringify(data));
     } catch {
-      // Bỏ qua nếu localStorage bị chặn
+      // Bỏ qua nếu localStorage bị chặn.
     }
-  }, [name, email, phone, location, title, portfolio, summary, skills, experiences, education, template]);
+  }, [name, email, phone, location, title, portfolio, summary, skills, experiences, education, templateId]);
+
+  // Template là API public; lỗi thì controller trả [] và builder dùng fallback tĩnh.
+  useEffect(() => {
+    let alive = true;
+    fetchTemplates().then((list) => {
+      if (!alive || list.length === 0) return;
+      setTemplateId((current) => (list.some((item) => item.id === current) ? current : list[0].id));
+    });
+    return () => { alive = false; };
+  }, [fetchTemplates]);
+
+  // Chỉ gọi khi đã đăng nhập bằng tài khoản ứng viên để tránh 401/403 trên builder public.
+  useEffect(() => {
+    if (!canSave) return;
+    fetchGeneratedCvs();
+  }, [canSave, fetchGeneratedCvs]);
+
+  const templateOptions = templates.length > 0 ? templates : FALLBACK_TEMPLATES;
+  const selectedTemplate = templateOptions.find((item) => item.id === templateId) ?? templateOptions[0] ?? FALLBACK_TEMPLATES[0];
+  const effectiveTemplateId = selectedTemplate.id;
+  const layoutKey = selectedTemplate.layoutKey || 'classic';
 
   const completion = useMemo(() => {
     const checks = [name, email, title, summary, skills, experiences.some((item) => item.role || item.company), education.some((item) => item.degree || item.school)];
     return Math.round((checks.filter(Boolean).length / checks.length) * 100);
   }, [education, email, experiences, name, skills, summary, title]);
 
-  const updateExperience = (id: string, field: keyof Omit<Experience, 'id'>, value: string) => {
+  const updateExperience = (id: string, field: keyof Omit<CvBuilderExperience, 'id'>, value: string) => {
     setExperiences((current) => current.map((item) => item.id === id ? { ...item, [field]: value } : item));
   };
 
-  const updateEducation = (id: string, field: keyof Omit<Education, 'id'>, value: string) => {
+  const updateEducation = (id: string, field: keyof Omit<CvBuilderEducation, 'id'>, value: string) => {
     setEducation((current) => current.map((item) => item.id === id ? { ...item, [field]: value } : item));
   };
 
   const addExperience = () => setExperiences((current) => [...current, { id: createId(), role: '', company: '', period: '', details: '' }]);
   const addEducation = () => setEducation((current) => [...current, { id: createId(), degree: '', school: '', period: '' }]);
   const printCv = () => window.print();
+
   const suggestSummary = () => {
     const parts: string[] = [];
     if (title.trim()) parts.push(`Chuyên gia ${title.trim()} với kinh nghiệm thực tiễn trong lĩnh vực.`);
@@ -139,6 +177,24 @@ const CvBuilderPage: React.FC = () => {
     if (parts.length === 0) parts.push('Nhập thông tin cá nhân, kỹ năng và kinh nghiệm để nhận gợi ý tóm tắt.');
     setSummary(parts.join(' '));
   };
+
+  const buildData = (): CvBuilderData => ({
+    name, email, phone, location, title, portfolio, summary, skills, experiences, education,
+  });
+
+  const applyData = (data: CvBuilderData) => {
+    setName(data.name ?? '');
+    setEmail(data.email ?? '');
+    setPhone(data.phone ?? '');
+    setLocation(data.location ?? '');
+    setTitle(data.title ?? '');
+    setPortfolio(data.portfolio ?? '');
+    setSummary(data.summary ?? '');
+    setSkills(data.skills ?? '');
+    setExperiences((Array.isArray(data.experiences) ? data.experiences : []).map((item) => ({ ...item, id: item.id || createId() })));
+    setEducation((Array.isArray(data.education) ? data.education : []).map((item) => ({ ...item, id: item.id || createId() })));
+  };
+
   const resetCv = () => {
     if (!window.confirm('Xóa toàn bộ nội dung CV hiện tại?')) return;
     setName(user?.fullName ?? '');
@@ -151,9 +207,69 @@ const CvBuilderPage: React.FC = () => {
     setSkills('');
     setExperiences([]);
     setEducation([]);
-    setTemplate('classic');
+    setTemplateId('classic');
+    setCurrentGeneratedCv(null);
+    setAuthNotice(false);
+    setLocalError('');
+    clearMessages();
     try { window.localStorage.removeItem(CV_STORAGE_KEY); } catch { /* ignore */ }
   };
+
+  const handleSave = async () => {
+    setLocalError('');
+    clearMessages();
+    if (!canSave) {
+      if (!isAuthenticated) setAuthNotice(true);
+      else setLocalError('Chỉ tài khoản ứng viên mới có thể lưu CV. Bạn vẫn có thể dùng trình tạo và in CV.');
+      return;
+    }
+    setAuthNotice(false);
+    const payload: GeneratedCvSavePayload = {
+      templateId: effectiveTemplateId,
+      title: name.trim() ? `CV - ${name.trim()}` : undefined,
+      data: buildData(),
+    };
+    await saveGeneratedCv(payload, currentGeneratedCv?.id);
+  };
+
+  const openSavedCv = (saved: GeneratedCv) => {
+    clearMessages();
+    setAuthNotice(false);
+    if (!saved.data) {
+      setLocalError('CV này được tạo bằng AI, không có dữ liệu form để mở trong trình tạo CV.');
+      return;
+    }
+    setLocalError('');
+    setCurrentGeneratedCv(saved);
+    setTemplateId(saved.templateId);
+    applyData(saved.data);
+    setStep('builder');
+  };
+
+  const removeSavedCv = async (saved: GeneratedCv) => {
+    const label = saved.title?.trim() || 'CV này';
+    if (!window.confirm(`Xóa "${label}"? Hành động không thể hoàn tác.`)) return;
+    setLocalError('');
+    clearMessages();
+    await deleteGeneratedCv(saved.id);
+  };
+
+  const templateLabel = (id: string) => templateOptions.find((item) => item.id === id)?.name ?? id;
+
+  const messages = (
+    <>
+      {(error || localError) && <Notice tone="error">{error || localError}</Notice>}
+      {successMsg && <Notice tone="success">{successMsg}</Notice>}
+      {authNotice && (
+        <Notice tone="info">
+          Bạn cần đăng nhập để lưu CV.{' '}
+          <Link to="/login" className="font-bold text-[#604273] underline">Đăng nhập</Link>
+          {' '}hoặc{' '}
+          <Link to="/register" className="font-bold text-[#604273] underline">tạo tài khoản</Link>.
+        </Notice>
+      )}
+    </>
+  );
 
   if (step === 'template') {
     return (
@@ -163,15 +279,16 @@ const CvBuilderPage: React.FC = () => {
           title="Chọn mẫu CV của bạn"
           subtitle="Chọn một mẫu CV phù hợp với phong cách và ngành nghề của bạn, sau đó điền thông tin để hoàn thiện."
         />
+        {messages}
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {TEMPLATE_OPTIONS.map((option) => (
+          {templateOptions.map((option) => (
             <button
-              key={option.value}
+              key={option.id}
               type="button"
-              onClick={() => { setTemplate(option.value); setStep('builder'); }}
+              onClick={() => { setTemplateId(option.id); setStep('builder'); clearMessages(); setLocalError(''); setAuthNotice(false); }}
               className="group flex flex-col gap-3 rounded-2xl border border-[#d9d0c3] bg-[#fffdf7] p-5 text-left transition hover:border-[#604273] hover:shadow-lg"
             >
-              <div className={`cv-template-${option.value} relative h-48 overflow-hidden rounded-xl border border-[#d9d0c3] bg-[#f3efe6] p-4`}>
+              <div className={`cv-template-${option.layoutKey || 'classic'} relative h-48 overflow-hidden rounded-xl border border-[#d9d0c3] bg-[#f3efe6] p-4`}>
                 <div className="flex flex-col gap-2">
                   <div className="h-3 w-2/3 rounded bg-[#604273]/20" />
                   <div className="h-2 w-1/2 rounded bg-[#6f6675]/20" />
@@ -192,14 +309,77 @@ const CvBuilderPage: React.FC = () => {
                 </div>
               </div>
               <div>
-                <h3 className="m-0 text-sm font-bold text-[#28212e]">{option.label}</h3>
-                <p className="m-0 mt-1 text-xs text-[#6f6675]">{option.description}</p>
+                <h3 className="m-0 text-sm font-bold text-[#28212e]">{option.name}</h3>
+                <p className="m-0 mt-1 text-xs text-[#6f6675]">{option.description || `Bố cục ${option.layoutKey}`}</p>
               </div>
             </button>
           ))}
         </div>
+
+        <section className={`${CARD} flex flex-col gap-4 border border-[#28212e]/10 p-5 sm:p-6`}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="m-0 text-sm font-bold text-[#28212e]">CV của tôi</h2>
+              <p className="m-0 mt-1 text-xs leading-5 text-[#6f6675]">Các CV bạn đã lưu trên tài khoản. Mở để chỉnh sửa hoặc xóa khi không cần nữa.</p>
+            </div>
+            {canSave && (
+              <button type="button" onClick={() => { clearMessages(); void fetchGeneratedCvs(); }} className={adminButton('ghost', 'h-9')}>
+                <span className={`${ICON} text-[18px]`} aria-hidden="true">refresh</span>Làm mới
+              </button>
+            )}
+          </div>
+
+          {!canSave ? (
+            <p className="m-0 rounded-xl bg-[#f3efe6] p-4 text-xs leading-5 text-[#6f6675]">
+              {isAuthenticated ? (
+                'Chỉ tài khoản ứng viên mới có thể lưu CV. Bạn vẫn có thể dùng trình tạo và in CV.'
+              ) : (
+                <>
+                  <Link to="/login" className="font-bold text-[#604273] underline">Đăng nhập</Link> để lưu CV và xem lại danh sách CV của bạn.
+                </>
+              )}
+            </p>
+          ) : loading ? (
+            <p className="m-0 text-xs text-[#6f6675]">Đang tải danh sách CV...</p>
+          ) : generatedCvs.length === 0 ? (
+            <p className="m-0 rounded-xl bg-[#f3efe6] p-4 text-xs leading-5 text-[#6f6675]">Chưa có CV nào được lưu. Chọn một mẫu bên trên để bắt đầu.</p>
+          ) : (
+            <ul className="m-0 flex list-none flex-col gap-2 p-0">
+              {generatedCvs.map((saved) => (
+                <li key={saved.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#d9d0c3] bg-[#fffdf7] p-3">
+                  <div className="min-w-0">
+                    <p className="m-0 truncate text-xs font-bold text-[#28212e]">{saved.title || `CV #${saved.id}`}</p>
+                    <p className="m-0 mt-1 text-[11px] text-[#6f6675]">
+                      {templateLabel(saved.templateId)} · Cập nhật {fmtServer(saved.updatedAt, 'datetime')}
+                      {!saved.data && ' · CV tạo bằng AI'}
+                    </p>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => openSavedCv(saved)}
+                      disabled={!saved.data}
+                      title={!saved.data ? 'CV tạo bằng AI không có dữ liệu form để mở' : undefined}
+                      className={adminButton('soft', 'h-9 disabled:opacity-40')}
+                    >
+                      <span className={`${ICON} text-[18px]`} aria-hidden="true">edit</span>Mở
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { void removeSavedCv(saved); }}
+                      className="inline-flex h-9 items-center gap-1 rounded-lg border-0 bg-transparent px-2 text-xs font-semibold text-[#ad493b] transition hover:bg-[#f9d9d0]"
+                    >
+                      <span className={`${ICON} text-[18px]`} aria-hidden="true">delete</span>Xóa
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+
         <div className="rounded-xl border border-[#604273]/15 bg-[#e9dff0]/55 p-4 text-xs leading-5 text-[#514957]">
-          <span className="font-bold text-[#604273]">Mẹo:</span> Bạn có thể thay đổi mẫu CV bất kỳ lúc nào trong quá trình tạo. Dữ liệu của bạn được tự động lưu.
+          <span className="font-bold text-[#604273]">Mẹo:</span> Bạn có thể thay đổi mẫu CV bất kỳ lúc nào trong quá trình tạo. Bản nháp được tự động lưu trên trình duyệt; đăng nhập để lưu CV vào tài khoản.
         </div>
       </div>
     );
@@ -214,7 +394,7 @@ const CvBuilderPage: React.FC = () => {
         status={(
           <span className="inline-flex items-center gap-2 rounded-full bg-[#e7f4b7] px-3 py-2 text-xs font-semibold text-[#39431b]">
             <span className="size-2 rounded-full bg-[#604273]" aria-hidden="true" />
-            Bản nháp · hoàn thiện {completion}%
+            {currentGeneratedCv ? `Đang sửa · ${currentGeneratedCv.title || 'CV đã lưu'}` : `Bản nháp · hoàn thiện ${completion}%`}
           </span>
         )}
         actions={(
@@ -226,22 +406,26 @@ const CvBuilderPage: React.FC = () => {
               <span className={`${ICON} text-base`} aria-hidden="true">delete</span>Xóa CV
             </button>
             <div className="flex items-center gap-1 rounded-xl border border-[#d9d0c3] bg-[#fffdf7] p-1">
-              {TEMPLATE_OPTIONS.map((option) => (
+              {templateOptions.map((option) => (
                 <button
-                  key={option.value}
+                  key={option.id}
                   type="button"
-                  onClick={() => setTemplate(option.value)}
-                  title={option.description}
+                  onClick={() => setTemplateId(option.id)}
+                  title={option.description || option.name}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
-                    template === option.value
+                    effectiveTemplateId === option.id
                       ? 'bg-[#604273] text-[#fffdf7] shadow-sm'
                       : 'text-[#514957] hover:bg-[#e9dff0]'
                   }`}
                 >
-                  {option.label}
+                  {option.name}
                 </button>
               ))}
             </div>
+            <button type="button" onClick={() => { void handleSave(); }} disabled={loading} className={adminButton('primary', 'h-11 disabled:opacity-50')}>
+              <span className={`${ICON} text-[18px]`} aria-hidden="true">save</span>
+              {loading ? 'Đang lưu...' : currentGeneratedCv ? 'Cập nhật CV' : 'Lưu CV'}
+            </button>
             <button type="button" onClick={printCv} className={adminButton('primary', 'h-11')}>
               <span className={`${ICON} text-[18px]`} aria-hidden="true">print</span>
               In / lưu PDF
@@ -249,6 +433,7 @@ const CvBuilderPage: React.FC = () => {
           </div>
         )}
       />
+      {messages}
 
       <div className="cv-builder-layout grid items-start gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(500px,1.1fr)]">
         <div className="cv-builder-form flex min-w-0 flex-col gap-4">
@@ -338,7 +523,7 @@ const CvBuilderPage: React.FC = () => {
           </section>
 
           <div className="rounded-xl border border-[#604273]/15 bg-[#e9dff0]/55 p-4 text-xs leading-5 text-[#514957]">
-            <span className="font-bold text-[#604273]">Mẹo nhỏ:</span> Dùng số liệu cụ thể để làm nổi bật kết quả. CV được tự động lưu trong trình duyệt; bạn có thể tiếp tục chỉnh sửa sau. Hãy in hoặc lưu PDF trước khi chia sẻ.
+            <span className="font-bold text-[#604273]">Mẹo nhỏ:</span> Dùng số liệu cụ thể để làm nổi bật kết quả. Bản nháp được tự động lưu trong trình duyệt; đăng nhập để lưu CV vào tài khoản. Hãy in hoặc lưu PDF trước khi chia sẻ.
           </div>
         </div>
 
@@ -354,7 +539,7 @@ const CvBuilderPage: React.FC = () => {
               </button>
             </div>
 
-            <article className={`cv-builder-preview-sheet mx-auto min-h-[700px] max-w-[760px] bg-[#fffdf7] p-6 sm:p-9 lg:p-10 cv-template-${template}`} aria-label="Bản xem trước CV được cập nhật theo nội dung biểu mẫu">
+            <article className={`cv-builder-preview-sheet mx-auto min-h-[700px] max-w-[760px] bg-[#fffdf7] p-6 sm:p-9 lg:p-10 cv-template-${layoutKey}`} aria-label="Bản xem trước CV được cập nhật theo nội dung biểu mẫu">
               <header className="border-b-2 border-[#604273] pb-5">
                 <p className="m-0 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#ee795f]">Career profile / Vietnam</p>
                 <h1 className="mt-3 break-words text-3xl font-bold leading-tight tracking-[-0.045em] text-[#28212e] sm:text-4xl">{name.trim() || 'Tên của bạn'}</h1>
