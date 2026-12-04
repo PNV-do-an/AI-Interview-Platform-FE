@@ -8,7 +8,7 @@ Repo này là Create React App (tĩnh), deploy được lên Vercel. Backend Jav
 - Framework: **Create React App**.
 - Build command: `CI=false npm run build` (đã có trong `vercel.json`).
 - Output directory: `build` (đã có trong `vercel.json`).
-- `vercel.json` có rewrite `/(.*) -> /index.html` để các route như `/wallet`, `/payment/payos/result` không bị 404 khi refresh.
+- `vercel.json` có rewrite `/(.*) -> /index.html` để các route như `/packages`, `/payment/payos/result` không bị 404 khi refresh.
 
 ## 2. Environment variables trên Vercel
 
@@ -51,29 +51,28 @@ curl -X POST https://api-merchant.payos.vn/confirm-webhook \
 
 ## 4. Luồng thanh toán sau khi deploy
 
-1. FE gọi `POST {REACT_APP_API_URL}/api/v1/payment/payos/create` với `{ amount, description }`.
+1. FE gọi `POST {REACT_APP_API_URL}/api/v1/payment/payos/create` với `{ purpose, orderId | plan, billingCycle }` (không gửi số tiền — backend tự tính).
 2. Backend tạo `orderCode`, ký HMAC-SHA256 bằng `checksum-key`, gọi payOS và trả `checkoutUrl` + `qrCode` (VietQR).
 3. FE render mã QR và nút mở trang checkout payOS.
-4. payOS gọi webhook về backend → backend verify signature, đối soát `orderCode`/`amount`, cộng ví idempotent.
+4. payOS gọi webhook về backend → backend verify signature, đối soát `orderCode`/`amount`, rồi hoàn tất đúng mục đích: đánh dấu đơn `PAID` (ORDER) hoặc nâng gói tài khoản (PLAN).
 5. Backend redirect `302` về `FRONTEND_URL/payment/payos/result?status=...&orderCode=...`.
 6. FE gọi `GET /api/v1/payment/payos/status?orderCode=...` để backend đối soát trực tiếp với payOS.
-   Nếu webhook hoặc return URL bị lỡ, backend vẫn cộng ví tại bước này.
-7. Job định kỳ `PAYOS_RECONCILE_*` quét các giao dịch còn `PENDING` và cộng ví khi payOS báo `PAID`.
+   Nếu webhook hoặc return URL bị lỡ, backend vẫn hoàn tất đơn/gói tại bước này.
+7. Job định kỳ `PAYOS_RECONCILE_*` quét các giao dịch còn `PENDING` và hoàn tất khi payOS báo `PAID`.
 
-> Từ bản backend có `/payment/payos/status`, FE **không còn tin tưởng mù quáng** query param
-> `?status=PAID`; trạng thái hiển thị lấy từ backend. Vì vậy trang kết quả không còn báo
-> “Nạp tiền thành công” khi ví chưa được cộng.
+> FE **không còn tin tưởng mù quáng** query param `?status=PAID`; trạng thái hiển thị lấy từ backend.
+> Trang kết quả chỉ báo thành công khi backend đã xác nhận giao dịch.
 
 ## 5. Kiểm tra sau deploy
 
-- Truy cập `https://<project>.vercel.app/wallet` → refresh trang vẫn hiện nội dung (rewrite hoạt động).
-- Đăng nhập → nạp tiền → tạo được giao dịch payOS (không còn lỗi “chưa được cấu hình”).
-- Sau khi chuyển khoản thử, về `/payment/payos/result?status=success` và số dư ví tăng (webhook xử lý trong vài giây).
+- Truy cập `https://<project>.vercel.app/packages` → refresh trang vẫn hiện nội dung (rewrite hoạt động).
+- Đăng nhập → mua gói/nâng cấp → tạo được giao dịch payOS (không còn lỗi “chưa được cấu hình”).
+- Sau khi chuyển khoản thử, về `/payment/payos/result?status=success`: đơn hàng chuyển `PAID` hoặc gói tài khoản được nâng cấp.
 - Nếu lỗi CORS: kiểm tra `CORS_ALLOWED_ORIGINS` trên backend.
 - Nếu lỗi 404 API: kiểm tra `REACT_APP_API_URL` và redeploy FE.
 - Hỗ trợ payOS: `support@payos.vn`.
 
-### Thanh toán thành công nhưng ví không cộng tiền
+### Thanh toán thành công nhưng đơn/gói chưa được cập nhật
 
 Kiểm tra theo thứ tự:
 
@@ -82,6 +81,6 @@ Kiểm tra theo thứ tự:
    sẽ điều hướng về máy người dùng chứ không về server chính.
 2. **Webhook**: đăng ký lại URL public bằng `POST https://api-merchant.payos.vn/confirm-webhook`.
 3. **Đối soát thủ công**: gọi `GET /api/v1/payment/payos/status?orderCode=<mã>` bằng tài khoản đã thanh toán.
-   Backend sẽ query payOS và cộng ví nếu giao dịch đã `PAID`.
+   Backend sẽ query payOS và hoàn tất đơn/gói nếu giao dịch đã `PAID`.
 4. Nếu vẫn `PENDING`, xem log Render của `PayosServiceImpl` (đã log lý do signature sai / amount lệch /
    order không tồn tại). Không cần chờ webhook: job reconcile chạy mỗi 2 phút.

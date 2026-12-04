@@ -33,9 +33,6 @@ const OrderService = {
   getOrder: (id: number) =>
     httpService.get<ApiResponse<Order>>(`${ORDERS}/${id}`),
 
-  payOrder: (id: number) =>
-    httpService.post<ApiResponse<Order>>(`${ORDERS}/${id}/pay`, {}),
-
   cancelOrder: (id: number) =>
     httpService.post<ApiResponse<Order>>(`${ORDERS}/${id}/cancel`, {}),
 

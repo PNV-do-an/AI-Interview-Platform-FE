@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import PaymentService from '../../services/payment.service';
 import OrderService from '../../services/order.service';
-import { Wallet } from '../../models/Payment.model';
 import {
   Order,
   ORDER_STATUS_LABELS,
@@ -44,7 +43,6 @@ const PaymentsPage: React.FC = () => {
   const { user } = useAuth();
   const isCandidate = user?.role === 'ROLE_USER';
 
-  const [wallet, setWallet] = useState<Wallet | null>(null);
   const [orders, setOrders] = useState<Order[]>([]);
   const [packages, setPackages] = useState<ServicePackage[]>([]);
   const [loading, setLoading] = useState(true);
@@ -55,25 +53,15 @@ const PaymentsPage: React.FC = () => {
   const [currentPlan, setCurrentPlan] = useState<PlanId>('FREE');
 
   useEffect(() => {
-    try {
-      const stored = localStorage.getItem(planStorageKey(user?.id)) as PlanId | null;
-      if (stored === 'FREE' || stored === 'PRO' || stored === 'PREMIUM') {
-        setCurrentPlan(stored);
-      } else if (stored === 'MENTOR') {
-        setCurrentPlan('PREMIUM');
-      }
-    } catch {
-      /* bỏ qua khi localStorage bị chặn */
-    }
-  }, [user?.id]);
+    const backendPlan = user?.interviewPlan;
+    if (backendPlan === 'ADVANCED') setCurrentPlan('PREMIUM');
+    else if (backendPlan === 'NORMAL' || backendPlan === 'PRO') setCurrentPlan('PRO');
+    else setCurrentPlan('FREE');
+  }, [user?.interviewPlan]);
 
   const load = async () => {
     setLoading(true);
-    const tasks: Promise<void>[] = [
-      PaymentService.getWallet()
-        .then((res) => setWallet(res.data?.data ?? null))
-        .catch(() => undefined),
-    ];
+    const tasks: Promise<void>[] = [];
     if (!isCandidate) {
       tasks.push(
         OrderService.getMyOrders()
@@ -93,25 +81,24 @@ const PaymentsPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isCandidate]);
 
+  const redirectToPayos = async (body: { purpose: 'ORDER' | 'PLAN'; orderId?: number; plan?: 'NORMAL' | 'ADVANCED'; billingCycle?: 'MONTHLY' | 'YEARLY' }) => {
+    const res = await PaymentService.createPayosPayment(body);
+    const checkoutUrl = res.data?.data?.checkoutUrl;
+    if (!checkoutUrl) throw new Error('Không tạo được link thanh toán payOS.');
+    window.location.assign(checkoutUrl);
+  };
+
   const buyPackage = async (pkg: ServicePackage) => {
     setBusyPackage(pkg.id);
     setError('');
     setNotice('');
     try {
-      const created = await OrderService.createOrder({ packageId: pkg.id, paymentMethod: 'WALLET' });
+      const created = await OrderService.createOrder({ packageId: pkg.id, paymentMethod: 'PAYOS' });
       const order = created.data?.data;
       if (!order) throw new Error('Không tạo được đơn hàng.');
-      await OrderService.payOrder(order.id);
-      setNotice(`Đã thanh toán gói "${pkg.name}".`);
-      await load();
+      await redirectToPayos({ purpose: 'ORDER', orderId: order.id });
     } catch (e: any) {
-      const message = e?.response?.data?.message || 'Không thể tạo hoặc thanh toán đơn hàng.';
-      setError(
-        /số dư|so du|balance|insufficient/i.test(message)
-          ? 'Số dư ví không đủ để mua gói này. Hãy nạp thêm tiền rồi thử lại.'
-          : message,
-      );
-    } finally {
+      setError(e?.response?.data?.message || e?.message || 'Không thể tạo giao dịch thanh toán.');
       setBusyPackage(null);
     }
   };
@@ -121,12 +108,9 @@ const PaymentsPage: React.FC = () => {
     setError('');
     setNotice('');
     try {
-      await OrderService.payOrder(order.id);
-      setNotice(`Đã thanh toán đơn ${order.orderCode}.`);
-      await load();
+      await redirectToPayos({ purpose: 'ORDER', orderId: order.id });
     } catch (e: any) {
-      setError(e?.response?.data?.message || 'Thanh toán đơn hàng thất bại.');
-    } finally {
+      setError(e?.response?.data?.message || e?.message || 'Thanh toán đơn hàng thất bại.');
       setBusyOrder(null);
     }
   };
@@ -159,36 +143,35 @@ const PaymentsPage: React.FC = () => {
   const summaryCards = isCandidate
     ? [
         {
-          label: 'Số dư khả dụng',
-          value: wallet ? formatVnd(wallet.availableBalance) : '—',
-          icon: 'account_balance_wallet',
-          tone: 'bg-indigo-50 text-indigo-600',
-        },
-        {
           label: 'Gói tài khoản',
           value: PLAN_LABELS[currentPlan],
           icon: 'workspace_premium',
           tone: 'bg-violet-50 text-violet-600',
         },
-      ]
-    : [
         {
-          label: 'Số dư khả dụng',
-          value: wallet ? formatVnd(wallet.availableBalance) : '—',
-          icon: 'account_balance_wallet',
+          label: 'Phương thức thanh toán',
+          value: 'payOS trực tiếp',
+          icon: 'credit_card',
           tone: 'bg-indigo-50 text-indigo-600',
         },
+      ]
+    : [
         {
           label: 'Đơn chờ thanh toán',
           value: `${pendingOrders.length} đơn`,
           icon: 'receipt_long',
           tone: 'bg-violet-50 text-violet-600',
         },
+        {
+          label: 'Tổng đã thanh toán',
+          value: formatVnd(paidTotal),
+          icon: 'payments',
+          tone: 'bg-emerald-50 text-emerald-600',
+        },
       ];
 
   const quickActions = isCandidate
     ? [
-        { to: '/wallet', icon: 'add_card', title: 'Nạp tiền vào ví', desc: 'Nạp tiền nhanh để thanh toán gói dịch vụ.' },
         { to: '/packages', icon: 'workspace_premium', title: 'Nâng cấp tài khoản', desc: 'Mở khoá thêm tính năng luyện tập.' },
         { to: '/packages', icon: 'inventory_2', title: 'Gói của tôi', desc: 'Xem các gói nâng cấp và quyền lợi.' },
         { to: '/my-profile', icon: 'person', title: 'Hồ sơ & CV', desc: 'Cập nhật hồ sơ để nhận gợi ý tốt hơn.' },
@@ -196,10 +179,10 @@ const PaymentsPage: React.FC = () => {
         { to: '/bug-reports', icon: 'support_agent', title: 'Hỗ trợ thanh toán', desc: 'Gửi yêu cầu khi cần đối soát giao dịch.' },
       ]
     : [
-        { to: '/wallet', icon: 'add_card', title: 'Nạp tiền vào ví', desc: 'Nạp tiền nhanh để thanh toán gói dịch vụ.' },
         { to: '/packages', icon: 'inventory_2', title: 'Gói dịch vụ', desc: 'Chọn gói phù hợp cho nhu cầu tuyển dụng.' },
         { to: '/my-orders', icon: 'receipt_long', title: 'Đơn hàng của tôi', desc: 'Xem, thanh toán hoặc huỷ các đơn hàng.' },
         { to: '/withdrawals', icon: 'account_balance', title: 'Rút tiền', desc: 'Gửi yêu cầu rút thu nhập về tài khoản.' },
+        { to: '/bug-reports', icon: 'support_agent', title: 'Hỗ trợ thanh toán', desc: 'Gửi yêu cầu khi cần đối soát giao dịch.' },
         // TẠM TẮT (24/11/2026): booking/mentor
         // { to: '/my-bookings', icon: 'event_available', title: 'Lịch sử đặt lịch', desc: 'Theo dõi các buổi phỏng vấn đã đặt.' },
         // { to: '/mentor-pricing', icon: 'sell', title: 'Bảng giá mentor', desc: 'Thiết lập giá và gói mentor của bạn.' },
@@ -214,33 +197,35 @@ const PaymentsPage: React.FC = () => {
         <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur">
-              <span className="material-symbols-outlined text-[15px]">account_balance_wallet</span>
+              <span className="material-symbols-outlined text-[15px]">payments</span>
               Trung tâm thanh toán
             </span>
             <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
-              Quản lý ví, gói dịch vụ và giao dịch ở một nơi
+              Mua gói và theo dõi giao dịch ở một nơi
             </h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-indigo-100">
               {isCandidate
-                ? 'Nạp tiền, nâng cấp tài khoản và theo dõi toàn bộ giao dịch của bạn.'
-                : 'Nạp tiền, mua gói tuyển dụng, thanh toán đơn hàng và theo dõi toàn bộ giao dịch.'}
+                ? 'Nâng cấp tài khoản và theo dõi toàn bộ giao dịch của bạn — thanh toán trực tiếp qua payOS.'
+                : 'Mua gói tuyển dụng, thanh toán đơn hàng và theo dõi toàn bộ giao dịch — thanh toán trực tiếp qua payOS.'}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <Link
-              to="/wallet"
+              to="/packages"
               className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 no-underline shadow-sm transition-transform hover:-translate-y-0.5"
             >
-              <span className="material-symbols-outlined text-[18px]">add_card</span>
-              Nạp tiền
-            </Link>
-            <Link
-              to="/packages"
-              className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white no-underline backdrop-blur transition-colors hover:bg-white/20"
-            >
               <span className="material-symbols-outlined text-[18px]">workspace_premium</span>
-              {isCandidate ? 'Nâng cấp tài khoản' : 'Gói dịch vụ'}
+              {isCandidate ? 'Nâng cấp tài khoản' : 'Mua gói dịch vụ'}
             </Link>
+            {!isCandidate && (
+              <Link
+                to="/my-orders"
+                className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white no-underline backdrop-blur transition-colors hover:bg-white/20"
+              >
+                <span className="material-symbols-outlined text-[18px]">receipt_long</span>
+                Đơn hàng của tôi
+              </Link>
+            )}
           </div>
         </div>
       </section>
@@ -355,7 +340,7 @@ const PaymentsPage: React.FC = () => {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <h2 className="m-0 text-lg font-bold text-slate-900">Gói dịch vụ đang bán</h2>
-                  <p className="m-0 mt-0.5 text-sm text-slate-500">Chọn gói và thanh toán ngay bằng số dư ví.</p>
+                  <p className="m-0 mt-0.5 text-sm text-slate-500">Chọn gói và thanh toán trực tiếp qua payOS.</p>
                 </div>
                 <Link to="/packages" className="text-sm font-semibold text-indigo-600 no-underline hover:underline">
                   Xem tất cả
@@ -397,7 +382,7 @@ const PaymentsPage: React.FC = () => {
                       className={`${BTN_PRIMARY} mt-3 w-full`}
                     >
                       <span className="material-symbols-outlined text-[18px]">shopping_cart</span>
-                      {busyPackage === pkg.id ? 'Đang thanh toán...' : 'Mua gói'}
+                      {busyPackage === pkg.id ? 'Đang mở payOS...' : 'Mua gói'}
                     </button>
                   </div>
                 ))}
@@ -421,20 +406,30 @@ const PaymentsPage: React.FC = () => {
           <div className={`${CARD} overflow-hidden`}>
             <div className="relative overflow-hidden bg-gradient-to-br from-indigo-600 via-indigo-600 to-violet-600 px-5 py-4 text-white">
               <div className="absolute -right-8 -top-8 h-24 w-24 rounded-full bg-white/10 blur-xl" />
-              <p className="relative m-0 text-[11px] font-medium uppercase tracking-wide text-indigo-200">Số dư khả dụng</p>
-              <p className="relative m-0 text-2xl font-bold tracking-tight">
-                {wallet ? formatVnd(wallet.availableBalance) : '—'}
+              <p className="relative m-0 text-[11px] font-medium uppercase tracking-wide text-indigo-200">
+                Thanh toán trực tiếp
+              </p>
+              <p className="relative m-0 text-2xl font-bold tracking-tight">payOS</p>
+              <p className="relative m-0 mt-1 text-xs text-indigo-100">
+                Chuyển khoản/VietQR, xác nhận realtime. Không cần nạp ví.
               </p>
             </div>
             <div className="flex flex-col gap-2 p-4">
-              <Link to="/wallet" className={`${BTN_PRIMARY} w-full`}>
-                <span className="material-symbols-outlined text-[18px]">add_card</span>
-                Nạp tiền vào ví
-              </Link>
-              <Link to="/packages" className={`${BTN_SECONDARY} w-full`}>
+              <Link to="/packages" className={`${BTN_PRIMARY} w-full`}>
                 <span className="material-symbols-outlined text-[18px]">workspace_premium</span>
                 {isCandidate ? 'Nâng cấp tài khoản' : 'Mua gói dịch vụ'}
               </Link>
+              {!isCandidate ? (
+                <Link to="/my-orders" className={`${BTN_SECONDARY} w-full`}>
+                  <span className="material-symbols-outlined text-[18px]">receipt_long</span>
+                  Đơn hàng của tôi
+                </Link>
+              ) : (
+                <Link to="/payments" className={`${BTN_SECONDARY} w-full`}>
+                  <span className="material-symbols-outlined text-[18px]">payments</span>
+                  Lịch sử giao dịch
+                </Link>
+              )}
             </div>
           </div>
 

@@ -1,7 +1,8 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
+import { useAuth } from '../../context/AuthContext';
 import PaymentService from '../../services/payment.service';
-import { Wallet } from '../../models/Payment.model';
+import { PayosPaymentStatus } from '../../models/Payment.model';
 import { formatVnd } from '../../models/Order.model';
 
 const CARD = 'rounded-2xl border border-slate-200 bg-white shadow-sm';
@@ -10,7 +11,6 @@ const BTN_PRIMARY =
 const BTN_SECONDARY =
   'inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 no-underline transition-colors hover:border-indigo-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60';
 
-const PENDING_KEY = 'payment:pending-topup';
 const MAX_VERIFY_ATTEMPTS = 20;
 const VERIFY_INTERVAL_MS = 2500;
 
@@ -18,20 +18,20 @@ type ResultStatus = 'success' | 'failed' | 'pending' | 'invalid-signature' | 'er
 
 const STATUS_CONTENT: Record<ResultStatus, { title: string; description: string; icon: string; tone: string }> = {
   success: {
-    title: 'Nạp tiền thành công',
-    description: 'Giao dịch đã được cổng thanh toán xác nhận. Số dư ví đã được cập nhật.',
+    title: 'Thanh toán thành công',
+    description: 'Giao dịch đã được cổng thanh toán xác nhận. Đơn hàng/gói của bạn đã được kích hoạt.',
     icon: 'check_circle',
     tone: 'emerald',
   },
   pending: {
     title: 'Giao dịch đang xử lý',
-    description: 'Cổng thanh toán chưa xác nhận. Số dư sẽ được cập nhật sau khi callback tới hệ thống.',
+    description: 'Cổng thanh toán chưa xác nhận. Hệ thống sẽ tiếp tục đối soát và cập nhật kết quả.',
     icon: 'schedule',
     tone: 'amber',
   },
   failed: {
     title: 'Thanh toán chưa thành công',
-    description: 'Giao dịch không thành công. Ví của bạn không bị trừ tiền.',
+    description: 'Giao dịch không thành công. Bạn chưa bị trừ tiền.',
     icon: 'error',
     tone: 'amber',
   },
@@ -62,7 +62,16 @@ const TONE_CLASS: Record<string, string> = {
   indigo: 'border-indigo-200 bg-indigo-50/70 text-indigo-700',
 };
 
+const PURPOSE_LABELS: Record<string, string> = {
+  ORDER: 'Mua gói dịch vụ',
+  PLAN: 'Nâng cấp tài khoản',
+  TOPUP: 'Nạp ví (giao dịch cũ)',
+};
+
+const planStorageKey = (userId?: number) => `ai-interview:plan:${userId ?? 'guest'}`;
+
 const PaymentResultPage: React.FC = () => {
+  const { user } = useAuth();
   const [searchParams] = useSearchParams();
   const rawStatusParam = (searchParams.get('status') ?? searchParams.get('code') ?? '').toLowerCase();
   const cancelled = searchParams.get('cancel') === 'true';
@@ -86,49 +95,13 @@ const PaymentResultPage: React.FC = () => {
   const [status, setStatus] = useState<ResultStatus>(initialStatus);
   const [verifying, setVerifying] = useState(hasOrderCode);
   const [verifyTick, setVerifyTick] = useState(0);
-  const [amount, setAmount] = useState<number | null>(null);
-  const [wallet, setWallet] = useState<Wallet | null>(null);
-  const [loadingWallet, setLoadingWallet] = useState(true);
+  const [payment, setPayment] = useState<PayosPaymentStatus | null>(null);
 
   const providerName = 'payOS';
 
-  const loadWallet = useCallback(async () => {
-    try {
-      const res = await PaymentService.getWallet();
-      setWallet(res.data?.data ?? null);
-    } catch {
-      // lỗi tải ví không làm mất thông tin kết quả thanh toán
-    } finally {
-      setLoadingWallet(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    try {
-      const raw = sessionStorage.getItem(PENDING_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (!paymentRef || parsed.ref === paymentRef) {
-          setAmount((current) => current ?? parsed.amount ?? null);
-        }
-        if (initialStatus !== 'pending' && initialStatus !== 'unknown') {
-          sessionStorage.removeItem(PENDING_KEY);
-        }
-      }
-    } catch {
-      // bỏ qua dữ liệu phiên không hợp lệ
-    }
-  }, [initialStatus, paymentRef]);
-
-  useEffect(() => {
-    void loadWallet();
-    const timer = window.setTimeout(loadWallet, 2500);
-    return () => window.clearTimeout(timer);
-  }, [loadWallet]);
-
   /**
    * Không tin tưởng query param một cách mù quáng: gọi backend để đối soát với payOS.
-   * Nhờ vậy giao dịch vẫn được cộng ví dù webhook hoặc return URL bị lỡ.
+   * Nhờ vậy đơn/gói vẫn được kích hoạt dù webhook hoặc return URL bị lỡ.
    */
   useEffect(() => {
     if (!hasOrderCode) {
@@ -148,12 +121,24 @@ const PaymentResultPage: React.FC = () => {
         const data = res.data?.data;
         if (!active || !data) return;
 
-        if (typeof data.amount === 'number') setAmount(data.amount);
+        setPayment(data);
 
         if (data.status === 'SUCCESS') {
           setStatus('success');
           setVerifying(false);
-          void loadWallet();
+          if (data.purpose === 'PLAN' && data.plan) {
+            try {
+              const storage = localStorage.getItem('rememberMe') === 'true' ? localStorage : sessionStorage;
+              const stored = storage.getItem('user');
+              if (stored) {
+                const parsed = JSON.parse(stored);
+                parsed.interviewPlan = data.plan;
+                storage.setItem('user', JSON.stringify(parsed));
+              }
+            } catch {
+              /* storage có thể bị chặn */
+            }
+          }
           return;
         }
         if (data.status === 'FAILED') {
@@ -164,7 +149,7 @@ const PaymentResultPage: React.FC = () => {
         setStatus('pending');
       } catch {
         // Chưa đối soát được (payOS trễ, backend cũ, mạng...): không chốt thành lỗi,
-        // cứ để trạng thái chờ xử lý và thử lại để webhook/scheduler kịp cộng ví.
+        // cứ để trạng thái chờ xử lý và thử lại để webhook/scheduler kịp hoàn tất.
         if (!active) return;
         if (attempts >= MAX_VERIFY_ATTEMPTS) {
           setStatus((current) =>
@@ -194,7 +179,7 @@ const PaymentResultPage: React.FC = () => {
       active = false;
       if (timer) window.clearTimeout(timer);
     };
-  }, [hasOrderCode, parsedOrderCode, verifyTick, loadWallet]);
+  }, [hasOrderCode, parsedOrderCode, verifyTick, user?.id]);
 
   const isPending = status === 'pending' || status === 'unknown';
   const content =
@@ -202,10 +187,13 @@ const PaymentResultPage: React.FC = () => {
       ? {
           ...STATUS_CONTENT.pending,
           title: 'Đang xác minh giao dịch',
-          description:
-            'Hệ thống đang đối soát giao dịch với payOS. Số dư ví sẽ được cập nhật ngay khi xác nhận.',
+          description: 'Hệ thống đang đối soát giao dịch với payOS. Kết quả sẽ được cập nhật ngay khi xác nhận.',
         }
       : STATUS_CONTENT[status];
+
+  const amount = payment?.amount ?? null;
+  const purposeLabel = payment?.purpose ? PURPOSE_LABELS[payment.purpose] ?? payment.purpose : '';
+  const isOrderPayment = payment?.purpose === 'ORDER';
 
   return (
     <div className="flex flex-col gap-6">
@@ -232,7 +220,7 @@ const PaymentResultPage: React.FC = () => {
           <p className="m-0 max-w-md text-sm leading-relaxed">{content.description}</p>
         </div>
 
-        {(amount !== null || paymentRef) && (
+        {(amount !== null || paymentRef || purposeLabel) && (
           <div className="mt-5 grid grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-5 text-sm sm:grid-cols-2">
             {amount !== null && (
               <div>
@@ -246,15 +234,15 @@ const PaymentResultPage: React.FC = () => {
                 <p className="m-0 mt-0.5 truncate font-mono text-xs font-semibold text-slate-900">{paymentRef}</p>
               </div>
             )}
+            {purposeLabel && (
+              <div>
+                <p className="m-0 text-xs text-slate-500">Nội dung</p>
+                <p className="m-0 mt-0.5 font-bold text-slate-900">{purposeLabel}</p>
+              </div>
+            )}
             <div>
               <p className="m-0 text-xs text-slate-500">Phương thức</p>
               <p className="m-0 mt-0.5 font-bold text-slate-900">{providerName}</p>
-            </div>
-            <div>
-              <p className="m-0 text-xs text-slate-500">Số dư khả dụng</p>
-              <p className="m-0 mt-0.5 font-bold text-slate-900">
-                {loadingWallet ? 'Đang cập nhật...' : wallet ? formatVnd(wallet.availableBalance) : '—'}
-              </p>
             </div>
           </div>
         )}
@@ -273,14 +261,29 @@ const PaymentResultPage: React.FC = () => {
         )}
 
         <div className="mt-6 flex flex-col gap-2 sm:flex-row sm:justify-center">
-          <Link to="/wallet" className={BTN_PRIMARY}>
-            <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
-            Về ví & nạp tiền
-          </Link>
-          <Link to="/packages" className={BTN_SECONDARY}>
-            <span className="material-symbols-outlined text-[18px]">workspace_premium</span>
-            Xem gói dịch vụ
-          </Link>
+          {isOrderPayment ? (
+            <>
+              <Link to="/my-orders" className={BTN_PRIMARY}>
+                <span className="material-symbols-outlined text-[18px]">receipt_long</span>
+                Xem đơn hàng
+              </Link>
+              <Link to="/packages" className={BTN_SECONDARY}>
+                <span className="material-symbols-outlined text-[18px]">workspace_premium</span>
+                Xem gói dịch vụ
+              </Link>
+            </>
+          ) : (
+            <>
+              <Link to="/packages" className={BTN_PRIMARY}>
+                <span className="material-symbols-outlined text-[18px]">workspace_premium</span>
+                Xem gói dịch vụ
+              </Link>
+              <Link to="/payments" className={BTN_SECONDARY}>
+                <span className="material-symbols-outlined text-[18px]">payments</span>
+                Trung tâm thanh toán
+              </Link>
+            </>
+          )}
         </div>
       </section>
     </div>

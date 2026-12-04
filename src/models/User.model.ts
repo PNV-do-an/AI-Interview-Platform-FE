@@ -6,6 +6,8 @@ export interface User {
   email: string;
   fullName: string;
   role: Role;
+  /** Gói phỏng vấn hiện tại từ BE (FREE/NORMAL/ADVANCED). */
+  interviewPlan?: string;
 }
 
 export interface UserSummary {

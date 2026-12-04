@@ -64,7 +64,7 @@ const MentorPricingPage: React.FC = () => {
           </div>
           <Link to="/payments" className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 no-underline shadow-sm transition-transform hover:-translate-y-0.5">
             <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
-            Ví & thanh toán
+            Trung tâm thanh toán
           </Link>
         </div>
       </section>
