@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useOrderController } from '../../controllers/useOrderController';
+import PaymentService from '../../services/payment.service';
 import { formatVnd, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from '../../models/Order.model';
 import ConfirmDialog from '../components/ConfirmDialog';
 
@@ -17,17 +18,28 @@ const statusTone: Record<string, string> = {
 const MyOrdersPage: React.FC = () => {
   const {
     orders, loading, error, successMsg,
-    fetchMyOrders, payOrder, cancelOrder, clearMessages,
+    fetchMyOrders, cancelOrder, clearMessages,
   } = useOrderController();
 
   useEffect(() => { fetchMyOrders(); }, [fetchMyOrders]);
 
   const [cancelId, setCancelId] = useState<number | null>(null);
+  const [payingId, setPayingId] = useState<number | null>(null);
+  const [payError, setPayError] = useState('');
 
   const handlePay = async (id: number) => {
     clearMessages();
-    const ok = await payOrder(id);
-    if (ok) fetchMyOrders();
+    setPayError('');
+    setPayingId(id);
+    try {
+      const res = await PaymentService.createPayosPayment({ purpose: 'ORDER', orderId: id });
+      const checkoutUrl = res.data?.data?.checkoutUrl;
+      if (!checkoutUrl) throw new Error('Không tạo được link thanh toán payOS.');
+      window.location.assign(checkoutUrl);
+    } catch (e: any) {
+      setPayError(e?.response?.data?.message || e?.message || 'Không thể tạo giao dịch thanh toán.');
+      setPayingId(null);
+    }
   };
 
   const runCancel = async () => {
@@ -86,6 +98,12 @@ const MyOrdersPage: React.FC = () => {
         <div className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           <span className="material-symbols-outlined text-[20px]">error</span>
           <span>{error}</span>
+        </div>
+      )}
+      {payError && (
+        <div className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <span className="material-symbols-outlined text-[20px]">error</span>
+          <span>{payError}</span>
         </div>
       )}
 
@@ -162,8 +180,8 @@ const MyOrdersPage: React.FC = () => {
                     <td className="px-5 py-3 text-right">
                       {order.status === 'PENDING' ? (
                         <div className="inline-flex items-center gap-2">
-                          <button onClick={() => handlePay(order.id)} className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-60">
-                            Thanh toán
+                          <button onClick={() => handlePay(order.id)} disabled={payingId === order.id} className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-60">
+                            {payingId === order.id ? 'Đang mở payOS...' : 'Thanh toán'}
                           </button>
                           <button onClick={() => setCancelId(order.id)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-60">
                             Huỷ

@@ -14,11 +14,10 @@ const NAV_ITEMS: PortalNavItem[] = [
   // TẠM TẮT (24/11/2026): đặt lịch phỏng vấn
   // { to: '/my-slots', label: 'Lịch rảnh', end: true },
   // { to: '/my-slots/calendar', label: 'Lịch phỏng vấn' },
-  { to: '/payments', label: 'Ví & thanh toán' },
+  { to: '/payments', label: 'Thanh toán' },
 ];
 
 const QUICK_LINKS = [
-  { label: 'Nạp tiền vào ví', to: '/wallet' },
   { label: 'Gói dịch vụ', to: '/packages' },
   { label: 'Đơn hàng của tôi', to: '/my-orders' },
   // TẠM TẮT (24/11/2026): booking/mentor

@@ -8,9 +8,6 @@ import {
   MentorPricing,
   MentorPricingRequest,
   PaymentMetrics,
-  TopupRequest,
-  TopupWebhookRequest,
-  Wallet,
   PaymentCreateRequest,
   PaymentCreateResponse,
   PayosPaymentStatus,
@@ -19,18 +16,10 @@ import {
 } from '../models/Payment.model';
 
 const PaymentService = {
-  // Wallet
-  getWallet: () => httpService.get<ApiResponse<Wallet>>('/api/v1/wallet/me'),
-  topup: (body: TopupRequest) => httpService.post<ApiResponse<Wallet>>('/api/v1/wallet/topup', body),
-  upgradeAccount: (body: { plan: string; billingCycle: string }) =>
-    httpService.post<ApiResponse<any>>('/api/v1/wallet/upgrade', body),
-  topupWebhook: (body: TopupWebhookRequest) =>
-    httpService.post<ApiResponse<string>>('/api/v1/wallet/webhook/topup', body),
-
   // payOS — backend tạo đơn, ký HMAC-SHA256 và xử lý webhook/return.
   createPayosPayment: (body: PaymentCreateRequest) =>
     httpService.post<ApiResponse<PaymentCreateResponse>>('/api/v1/payment/payos/create', body),
-  /** Đối soát trạng thái với payOS; backend cộng ví nếu webhook/return bị lỡ. */
+  /** Đối soát trạng thái với payOS; backend hoàn tất đơn/gói nếu webhook/return bị lỡ. */
   getPayosStatus: (orderCode: number | string) =>
     httpService.get<ApiResponse<PayosPaymentStatus>>('/api/v1/payment/payos/status', {
       params: { orderCode },

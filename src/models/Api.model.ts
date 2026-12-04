@@ -14,6 +14,7 @@ export interface AuthResponse {
     fullName: string;
     phone: string;
     role: string;
+    interviewPlan?: string;
   };
   mfaRequired?: boolean;
   challengeToken?: string;

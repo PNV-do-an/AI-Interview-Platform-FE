@@ -1,27 +1,17 @@
-export interface Wallet {
-  availableBalance: number;
-  pendingBalance: number;
-  escrowBalance: number;
-}
-
-export interface TopupRequest {
-  amount: number;
-  idempotencyKey: string;
-}
-
-export interface TopupWebhookRequest {
-  userId: number;
-  amount: number;
-  providerTxId: string;
-}
-
 /** payOS là cổng thanh toán duy nhất (BE: POST /api/v1/payment/payos/create). */
 export type PaymentProvider = 'PAYOS';
 
+/** Mục đích thanh toán trực tiếp: mua gói dịch vụ hoặc nâng cấp tài khoản. */
+export type PayosPurpose = 'ORDER' | 'PLAN';
+
 export interface PaymentCreateRequest {
-  amount: number;
-  /** Nội dung chuyển khoản (tối đa 9 ký tự sau khi BE chuẩn hóa). */
-  description?: string;
+  purpose: PayosPurpose;
+  /** Bắt buộc khi purpose = ORDER. */
+  orderId?: number;
+  /** NORMAL | ADVANCED — bắt buộc khi purpose = PLAN. */
+  plan?: 'NORMAL' | 'ADVANCED';
+  /** MONTHLY | YEARLY — bắt buộc khi purpose = PLAN. */
+  billingCycle?: 'MONTHLY' | 'YEARLY';
 }
 
 export interface PaymentCreateResponse {
@@ -39,6 +29,13 @@ export interface PayosPaymentStatus {
   status: 'PENDING' | 'SUCCESS' | 'FAILED';
   amount: number;
   paymentLinkId?: string;
+  /** ORDER | PLAN | TOPUP (TOPUP là giao dịch nạp ví cũ). */
+  purpose?: PayosPurpose | 'TOPUP';
+  /** ID đơn hàng khi purpose = ORDER. */
+  orderId?: number;
+  /** NORMAL | ADVANCED khi purpose = PLAN. */
+  plan?: string;
+  billingCycle?: string;
 }
 
 export interface Withdrawal {
