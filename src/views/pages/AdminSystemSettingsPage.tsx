@@ -11,6 +11,8 @@ import {
   fmtServer,
   timeAgo,
 } from '../components/adminKit';
+import { useSystemLogo } from '../../hooks/useSystemLogo';
+import { refreshPublicSettings } from '../../hooks/usePublicSettings';
 
 /**
  * Cấu hình hệ thống (mockup Stitch `cấu hình hệ thống`) — DATA page.
@@ -209,9 +211,16 @@ const AdminSystemSettingsPage: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const alive = useRef(true);
 
-  useEffect(() => () => {
-    alive.current = false;
-    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+  const { refresh: refreshLogo } = useSystemLogo();
+
+  useEffect(() => {
+    // React 18 StrictMode (dev) chạy effect 2 lần (mount -> cleanup -> remount);
+    // phải reset ref về true sau cleanup để load() vẫn thấy trang thái loading.
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    };
   }, []);
 
   const load = useCallback(async () => {
@@ -280,6 +289,7 @@ const AdminSystemSettingsPage: React.FC = () => {
       const res = await AdminService.updateLogo(dataUrl);
       if (!alive.current) return;
       setLogo(res.data.data ?? null);
+      void refreshLogo();
       showToast('Đã cập nhật logo hệ thống');
     } catch (err) {
       if (alive.current) setLogoError(errorText(err, 'Không cập nhật được logo.'));
@@ -295,6 +305,7 @@ const AdminSystemSettingsPage: React.FC = () => {
       await AdminService.deleteLogo();
       if (!alive.current) return;
       setLogo({ logoUrl: null, updatedAt: null, updatedBy: null });
+      void refreshLogo();
       showToast('Đã xóa logo, giao diện quay về logo mặc định');
     } catch (err) {
       if (alive.current) setLogoError(errorText(err, 'Không xóa được logo.'));
@@ -355,6 +366,9 @@ const AdminSystemSettingsPage: React.FC = () => {
       setLoaded(body);
       setForm(toFlat(body));
       setErrors({});
+      if (group === 'general') {
+        void refreshPublicSettings();
+      }
       showToast('Đã lưu cấu hình thành công');
     } catch (err: unknown) {
       if (!alive.current) return;

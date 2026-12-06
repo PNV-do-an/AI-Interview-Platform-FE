@@ -1,6 +1,7 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { usePublicSettings } from './hooks/usePublicSettings';
 import ProtectedRoute from './views/components/ProtectedRoute';
 import AppLayout from './views/layout/AppLayout';
 import CandidateLayout from './views/layout/CandidateLayout';
@@ -92,6 +93,7 @@ const WorkspaceLayout: React.FC = () => {
 };
 
 const App: React.FC = () => {
+  usePublicSettings();
   return (
     <BrowserRouter>
       <AuthProvider>

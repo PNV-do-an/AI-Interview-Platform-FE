@@ -125,7 +125,14 @@ const JobModerationHistoryPage: React.FC = () => {
   const [error, setError] = useState('');
 
   const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => {
+    // React 18 StrictMode (dev) chạy effect 2 lần (mount -> cleanup -> remount);
+    // phải reset ref về true sau cleanup để load() vẫn thấy trang thái loading.
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
