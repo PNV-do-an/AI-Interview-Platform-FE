@@ -172,7 +172,14 @@ const JobApprovalPage: React.FC = () => {
   const alive = useRef(true);
   const listRef = useRef<HTMLDivElement | null>(null);
   const activeCardRef = useRef<HTMLDivElement | null>(null);
-  useEffect(() => () => { alive.current = false; }, []);
+  useEffect(() => {
+    // React 18 StrictMode (dev) chạy effect 2 lần (mount -> cleanup -> remount);
+    // phải reset ref về true sau cleanup để load() vẫn thấy trang thái loading.
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
 
   /**
    * Giữ thẻ đang chọn nằm trọn trong khung danh sách. Nếu danh sách được cuộn
