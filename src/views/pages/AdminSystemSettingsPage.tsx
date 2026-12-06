@@ -290,6 +290,7 @@ const AdminSystemSettingsPage: React.FC = () => {
       if (!alive.current) return;
       setLogo(res.data.data ?? null);
       void refreshLogo();
+      void refreshPublicSettings();
       showToast('Đã cập nhật logo hệ thống');
     } catch (err) {
       if (alive.current) setLogoError(errorText(err, 'Không cập nhật được logo.'));
@@ -306,6 +307,7 @@ const AdminSystemSettingsPage: React.FC = () => {
       if (!alive.current) return;
       setLogo({ logoUrl: null, updatedAt: null, updatedBy: null });
       void refreshLogo();
+      void refreshPublicSettings();
       showToast('Đã xóa logo, giao diện quay về logo mặc định');
     } catch (err) {
       if (alive.current) setLogoError(errorText(err, 'Không xóa được logo.'));
