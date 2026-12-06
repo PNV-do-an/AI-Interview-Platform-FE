@@ -209,9 +209,14 @@ const AdminSystemSettingsPage: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const alive = useRef(true);
 
-  useEffect(() => () => {
-    alive.current = false;
-    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+  useEffect(() => {
+    // React 18 StrictMode (dev) chạy effect 2 lần (mount -> cleanup -> remount);
+    // phải reset ref về true sau cleanup để load() vẫn thấy trang thái loading.
+    alive.current = true;
+    return () => {
+      alive.current = false;
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    };
   }, []);
 
   const load = useCallback(async () => {
