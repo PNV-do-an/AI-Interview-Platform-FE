@@ -429,6 +429,9 @@ const AvatarInterviewSessionPage: React.FC<{ sessionId: number }> = ({ sessionId
 
   const atCap = turn >= questionCap;
   const finished = session?.status === 'COMPLETED';
+  const maxAnswerSeconds = session?.maxAnswerSeconds ?? 180;
+  const sttEnabled = session?.sttEnabled !== false;
+  const remainingSeconds = Math.max(0, maxAnswerSeconds - turnElapsed);
 
   const toggleMediaMic = () => {
     if (media.micOn && voiceInput.listening) voiceInput.stop();
@@ -552,19 +555,33 @@ const AvatarInterviewSessionPage: React.FC<{ sessionId: number }> = ({ sessionId
   }, [draft, voiceInput.interimTranscript]);
 
   useEffect(() => {
-    if (!voiceInput.supported || finished || atCap || busy || confirmFinish) return;
+    if (!sttEnabled || !voiceInput.supported || finished || atCap || busy || confirmFinish) return;
     if (!question || aiSpeaking || voiceInput.listening) return;
     const t = setTimeout(() => voiceInput.start(), 300);
     return () => clearTimeout(t);
-  }, [question, aiSpeaking, busy, finished, atCap, confirmFinish, voiceInput.listening, voiceInput.supported]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [question, aiSpeaking, busy, finished, atCap, confirmFinish, voiceInput.listening, voiceInput.supported, sttEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (!voiceInput.listening) return;
+    if (!sttEnabled || !voiceInput.listening) return;
     const id = setInterval(() => {
       if (draft.trim() && !busy && !aiSpeaking && Date.now() - lastVoiceRef.current > 2500) void nextTurn();
     }, 500);
     return () => clearInterval(id);
-  }, [voiceInput.listening, draft, busy, aiSpeaking]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [voiceInput.listening, draft, busy, aiSpeaking, sttEnabled]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /**
+   * Hết thời gian admin cấu hình: tự nộp câu đang gõ; chưa có nội dung thì dừng micro chờ.
+   * Ref theo lượt để lỗi mạng không khiến effect tự nộp lặp lại vô hạn.
+   */
+  const autoSubmittedTurnRef = useRef(-1);
+  useEffect(() => {
+    if (finished || atCap || busy || confirmFinish) return;
+    if (turnElapsed < maxAnswerSeconds) return;
+    if (autoSubmittedTurnRef.current === turn) return;
+    autoSubmittedTurnRef.current = turn;
+    if (draft.trim()) void nextTurn();
+    else if (voiceInput.listening) voiceInput.stop();
+  }, [turn, turnElapsed, maxAnswerSeconds, draft, finished, atCap, busy, confirmFinish, voiceInput.listening]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!user || user.role !== 'ROLE_USER') {
     return <div className="p-10 text-ds-body-md text-slate-600">Vui lòng đăng nhập bằng tài khoản ứng viên.</div>;
@@ -816,12 +833,12 @@ const AvatarInterviewSessionPage: React.FC<{ sessionId: number }> = ({ sessionId
           <div className="rounded-xl bg-white p-space-md shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 text-ds-label-lg font-bold text-teal-600">
-                <span className={`${ICON} text-[18px]`}>keyboard_voice</span>
-                Trả lời bằng giọng nói
+                <span className={`${ICON} text-[18px]`}>{sttEnabled ? 'keyboard_voice' : 'keyboard'}</span>
+                {sttEnabled ? 'Trả lời bằng giọng nói' : 'Trả lời bằng văn bản'}
               </span>
-              <span className="flex items-center gap-2 text-ds-label-sm text-slate-400 tabular-nums">
+              <span className={`flex items-center gap-2 text-ds-label-sm tabular-nums ${remainingSeconds <= 30 ? 'text-error' : 'text-slate-400'}`}>
                 <span className={`${ICON} text-[16px]`}>timer</span>
-                {fmtClock(turnElapsed)}
+                Còn {fmtClock(remainingSeconds)}
               </span>
             </div>
             <p aria-live="polite" className="mt-2 min-h-[48px] whitespace-pre-wrap text-ds-body-md text-slate-900">
@@ -829,7 +846,7 @@ const AvatarInterviewSessionPage: React.FC<{ sessionId: number }> = ({ sessionId
                 ? (draft.trim() || voiceInput.interimTranscript || 'Đang nghe câu trả lời của bạn...')
                 : aiSpeaking
                   ? 'AI đang đọc câu hỏi — đọc xong micro sẽ tự mở.'
-                  : busy ? 'Đang gửi câu trả lời...' : 'Chờ mở micro...'}
+                  : sttEnabled ? 'Chờ mở micro...' : 'STT đang tắt — gõ câu trả lời rồi bấm gửi.'}
             </p>
             {voiceInput.listening && (
               <p className="mt-1 text-ds-label-sm text-teal-600">Ngừng nói khoảng 2 giây để tự gửi câu trả lời.</p>
@@ -845,13 +862,15 @@ const AvatarInterviewSessionPage: React.FC<{ sessionId: number }> = ({ sessionId
                 )}
               </p>
             )}
-            {!voiceInput.supported && (
+            {(!voiceInput.supported || !sttEnabled) && (
               <div className="mt-2">
                 <textarea
                   value={draft}
                   onChange={e => setDraft(e.target.value)}
                   disabled={finished || atCap}
-                  placeholder="Trình duyệt không hỗ trợ nhận dạng giọng nói — gõ câu trả lời rồi bấm gửi."
+                  placeholder={sttEnabled
+                    ? 'Trình duyệt không hỗ trợ nhận dạng giọng nói — gõ câu trả lời rồi bấm gửi.'
+                    : 'STT đang tắt theo cấu hình — gõ câu trả lời rồi bấm gửi.'}
                   className="min-h-[120px] w-full resize-y rounded-lg border border-slate-200 bg-white p-3 text-ds-body-md text-slate-900 placeholder:text-slate-400 focus:border-primary focus:outline-none disabled:opacity-50"
                 />
                 <button type="button" onClick={() => void nextTurn()} disabled={!draft.trim() || busy || finished || atCap} className={adminButton('primary', 'h-11 mt-2 disabled:opacity-40')}>

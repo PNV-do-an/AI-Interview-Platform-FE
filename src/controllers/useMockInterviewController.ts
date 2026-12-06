@@ -5,6 +5,7 @@ import {
   InterviewEvaluationRequest,
   InterviewReport,
   InterviewResult,
+  InterviewRuntimeConfig,
   InterviewSession,
   StartInterviewRequest,
   SubmitAnswerRequest,
@@ -22,8 +23,21 @@ export const useMockInterviewController = () => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [config, setConfig] = useState<InterviewRuntimeConfig | null>(null);
 
   const clearMessages = () => { setError(''); setSuccessMsg(''); };
+
+  /** Đọc tham số admin đang áp; lỗi mạng thì để trang dùng mặc định an toàn. */
+  const fetchRuntimeConfig = useCallback(async () => {
+    try {
+      const res = await InterviewService.getConfig();
+      const body = res.data.data ?? null;
+      setConfig(body);
+      return body;
+    } catch {
+      return null;
+    }
+  }, []);
 
   const startSession = useCallback(async (body: StartInterviewRequest) => {
     clearMessages();
@@ -148,8 +162,8 @@ export const useMockInterviewController = () => {
 
   return {
     sessions, session, result, lastAnswer, report, reportMissing,
-    loading, error, successMsg,
+    loading, error, successMsg, config,
     startSession, fetchMySessions, fetchResult, submitAnswer, finishSession,
-    loadReport, submitEvaluation, deleteSession, clearMessages,
+    loadReport, submitEvaluation, deleteSession, clearMessages, fetchRuntimeConfig,
   };
 };

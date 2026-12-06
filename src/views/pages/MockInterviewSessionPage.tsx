@@ -64,6 +64,7 @@ const MockInterviewSessionPage = () => {
   }
 
   const total = session.questions.length;
+  const maxAnswerSeconds = session.maxAnswerSeconds ?? 180;
   const index = Math.min(session.currentQuestionIndex, total - 1);
   const isDone = session.currentQuestionIndex >= total;
   const pending = Math.max(total - session.answeredCount, 0);
@@ -165,7 +166,9 @@ const MockInterviewSessionPage = () => {
               </div>
               <div className="flex items-baseline gap-1 font-mono text-[12px]">
                 <span className="text-ink-variant">Thời gian</span>
-                <span className="font-medium text-ink tabular-nums">{formatTime(elapsed)}</span>
+                <span className="font-medium text-ink tabular-nums">
+                  {formatTime(elapsed)} / {formatTime(maxAnswerSeconds)}
+                </span>
               </div>
             </div>
             <button onClick={() => setConfirmFinish(true)} className={buttonClass('danger', 'gap-1')}>
@@ -283,7 +286,7 @@ const MockInterviewSessionPage = () => {
             <Card className="bg-card">
               <div className="flex items-center gap-2 text-body-sm text-ink-variant">
                 <span className="material-symbols-outlined text-[18px]">timer</span>
-                <span className="tabular-nums">Thời gian: {formatTime(elapsed)}</span>
+                <span className="tabular-nums">Thời gian: {formatTime(elapsed)} / tối đa {formatTime(maxAnswerSeconds)}</span>
               </div>
             </Card>
           )}

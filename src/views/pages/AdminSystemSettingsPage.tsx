@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import AdminService from '../../services/admin.service';
-import { AdminSettings, SettingsValidationError } from '../../models/AdminConsole.model';
+import { AdminSettings, AiHealth, SettingsLogo, SettingsValidationError } from '../../models/AdminConsole.model';
 import {
   ICON,
   LoadingBlock,
@@ -15,16 +15,12 @@ import {
 /**
  * Cấu hình hệ thống (mockup Stitch `cấu hình hệ thống`) — DATA page.
  * Nguồn số thật:
- *   GET /admin/settings -> 14 khóa cấu hình (general / notification / ai) + meta.lastUpdatedAt
+ *   GET /admin/settings -> 14 khóa cấu hình (general / notification / ai) + meta.lastUpdatedAt/version
  *   PUT /admin/settings -> chỉ gửi các key đã đổi theo nhóm; giá trị sai -> 422 `{detail:{key:msg}}`
  *                          và KHÔNG ghi một phần nào (all-or-nothing), FE map detail về từng ô.
+ *   GET/PUT/DELETE /admin/settings/logo -> logo thật dạng data URL (PNG/JPG/WEBP/SVG ≤ 2MB).
+ *   GET /admin/settings/ai-health -> số liệu AI thật 24h + pool DB, không còn khối demo.
  * Guard hasRole('ADMIN') -> ROLE_STAFF nhận 403 và màn hiện banner lỗi.
- * Khác mockup (ghi ở spec/INDEX.md):
- *   - "v2.4.0-prod", chip "Live v2.5", khối "Hạ tầng kết nối AI" (24ms / 38% / 14-50) và ô logo:
- *     BE không có endpoint -> giữ nguyên văn số mockup, gắn nhãn Demo.
- *   - BE còn khóa `ai.promptConfig` (2000 ký tự) nhưng mockup không có ô tương ứng nên chưa hiển thị.
- *   - Mục điều hướng không có form ("Quy trình kiểm duyệt") chuyển thành link thật tới
- *     /admin/job-approvals.
  */
 
 type Group = 'general' | 'notification' | 'ai';
@@ -32,7 +28,8 @@ type Group = 'general' | 'notification' | 'ai';
 type FlatKey =
   | 'general.platformName' | 'general.supportEmail' | 'general.defaultLanguage' | 'general.timezone'
   | 'notification.inApp' | 'notification.interviewReminderEmail' | 'notification.jdDecisionEmail' | 'notification.weeklyDigestEmail'
-  | 'ai.interviewEnabled' | 'ai.defaultQuestionCount' | 'ai.maxAnswerSeconds' | 'ai.evaluatorModel' | 'ai.sttEnabled';
+  | 'ai.interviewEnabled' | 'ai.defaultQuestionCount' | 'ai.maxAnswerSeconds' | 'ai.evaluatorModel' | 'ai.sttEnabled'
+  | 'ai.promptConfig';
 
 type FlatValue = string | number | boolean;
 
@@ -44,7 +41,7 @@ const GROUP_KEYS: Record<Group, FlatKey[]> = {
     'notification.inApp', 'notification.interviewReminderEmail',
     'notification.jdDecisionEmail', 'notification.weeklyDigestEmail',
   ],
-  ai: ['ai.interviewEnabled', 'ai.defaultQuestionCount', 'ai.maxAnswerSeconds', 'ai.evaluatorModel', 'ai.sttEnabled'],
+  ai: ['ai.interviewEnabled', 'ai.defaultQuestionCount', 'ai.maxAnswerSeconds', 'ai.evaluatorModel', 'ai.sttEnabled', 'ai.promptConfig'],
 };
 
 const LANG_OPTIONS = [
@@ -109,10 +106,15 @@ const toFlat = (s: AdminSettings): FlatSettings => ({
   'ai.maxAnswerSeconds': String(s.ai.maxAnswerSeconds),
   'ai.evaluatorModel': s.ai.evaluatorModel,
   'ai.sttEnabled': s.ai.sttEnabled,
+  'ai.promptConfig': s.ai.promptConfig || '',
 });
 
 const inputClass =
   'w-full h-10 box-border rounded-lg border border-outline-variant bg-surface-container-lowest pl-3 pr-3 ' +
+  'text-ds-body-md text-on-surface shadow-sm transition-colors focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60';
+
+const textareaClass =
+  'w-full box-border min-h-[128px] resize-y rounded-lg border border-outline-variant bg-surface-container-lowest p-3 ' +
   'text-ds-body-md text-on-surface shadow-sm transition-colors focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary disabled:opacity-60';
 
 const selectClass =
@@ -191,6 +193,11 @@ const HealthBar: React.FC<{ label: string; value: string; pct: number; barCls: s
 const AdminSystemSettingsPage: React.FC = () => {
   const [loaded, setLoaded] = useState<AdminSettings | null>(null);
   const [form, setForm] = useState<FlatSettings | null>(null);
+  const [logo, setLogo] = useState<SettingsLogo | null>(null);
+  const [logoBusy, setLogoBusy] = useState(false);
+  const [logoError, setLogoError] = useState('');
+  const [health, setHealth] = useState<AiHealth | null>(null);
+  const [healthError, setHealthError] = useState('');
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState('');
   const [loadError, setLoadError] = useState('');
@@ -199,6 +206,7 @@ const AdminSystemSettingsPage: React.FC = () => {
   const [activeNav, setActiveNav] = useState('section-general');
   const [toast, setToast] = useState('');
   const toastTimer = useRef<number | null>(null);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const alive = useRef(true);
 
   useEffect(() => () => {
@@ -209,12 +217,26 @@ const AdminSystemSettingsPage: React.FC = () => {
   const load = useCallback(async () => {
     setLoading(true);
     setLoadError('');
+    setLogoError('');
+    setHealthError('');
     try {
-      const res = await AdminService.getSettings();
+      const [settingsRes, logoRes, healthRes] = await Promise.all([
+        AdminService.getSettings(),
+        AdminService.getLogo().catch((err) => {
+          if (alive.current) setLogoError(errorText(err, 'Không tải được logo hệ thống.'));
+          return null;
+        }),
+        AdminService.getAiHealth().catch((err) => {
+          if (alive.current) setHealthError(errorText(err, 'Không tải được số liệu AI.'));
+          return null;
+        }),
+      ]);
       if (!alive.current) return;
-      const body = res.data.data!;
+      const body = settingsRes.data.data!;
       setLoaded(body);
       setForm(toFlat(body));
+      if (logoRes) setLogo(logoRes.data.data ?? null);
+      if (healthRes) setHealth(healthRes.data.data ?? null);
     } catch (err) {
       if (alive.current) setLoadError(errorText(err, 'Không tải được cấu hình hệ thống.'));
     } finally {
@@ -230,6 +252,55 @@ const AdminSystemSettingsPage: React.FC = () => {
     setToast(message);
     if (toastTimer.current) window.clearTimeout(toastTimer.current);
     toastTimer.current = window.setTimeout(() => setToast(''), 4000);
+  };
+
+  const pickLogo = () => fileInputRef.current?.click();
+
+  const uploadLogo = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+    setLogoError('');
+    if (!['image/png', 'image/jpeg', 'image/webp', 'image/svg+xml'].includes(file.type)) {
+      setLogoError('Chỉ nhận ảnh PNG, JPG, WEBP hoặc SVG.');
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setLogoError('Logo tối đa 2MB.');
+      return;
+    }
+    setLogoBusy(true);
+    try {
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result ?? ''));
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(file);
+      });
+      const res = await AdminService.updateLogo(dataUrl);
+      if (!alive.current) return;
+      setLogo(res.data.data ?? null);
+      showToast('Đã cập nhật logo hệ thống');
+    } catch (err) {
+      if (alive.current) setLogoError(errorText(err, 'Không cập nhật được logo.'));
+    } finally {
+      if (alive.current) setLogoBusy(false);
+    }
+  };
+
+  const removeLogo = async () => {
+    setLogoError('');
+    setLogoBusy(true);
+    try {
+      await AdminService.deleteLogo();
+      if (!alive.current) return;
+      setLogo({ logoUrl: null, updatedAt: null, updatedBy: null });
+      showToast('Đã xóa logo, giao diện quay về logo mặc định');
+    } catch (err) {
+      if (alive.current) setLogoError(errorText(err, 'Không xóa được logo.'));
+    } finally {
+      if (alive.current) setLogoBusy(false);
+    }
   };
 
   const setValue = (key: FlatKey, value: FlatValue) =>
@@ -330,6 +401,13 @@ const AdminSystemSettingsPage: React.FC = () => {
   }
 
   const aiOn = form['ai.interviewEnabled'] === true;
+  const healthAttempts = health ? health.successCount24h + health.failureCount24h : 0;
+  const successPct = healthAttempts > 0
+    ? Math.round((health!.successCount24h / healthAttempts) * 100)
+    : 0;
+  const poolPct = health && health.dbPoolTotal > 0
+    ? Math.round((health.dbPoolActive / health.dbPoolTotal) * 100)
+    : 0;
 
   return (
     <div className="flex flex-col w-full">
@@ -350,8 +428,7 @@ const AdminSystemSettingsPage: React.FC = () => {
             <div className="mt-0.5 flex items-baseline gap-2 flex-wrap">
               <h1 className="text-ds-headline-xl text-on-surface font-bold tracking-tight">Cấu hình hệ thống</h1>
               <span className="rounded-full bg-primary-fixed px-2 py-0.5 text-ds-label-sm font-bold text-on-primary-fixed-variant">
-                v2.4.0-prod
-                <span className="ml-1 font-normal text-on-surface-variant">(demo)</span>
+                v{loaded.meta.version}
               </span>
             </div>
             <p className="max-w-3xl text-ds-body-md text-on-surface-variant">
@@ -400,7 +477,7 @@ const AdminSystemSettingsPage: React.FC = () => {
                 {([
                   { id: 'section-general', label: 'Chung', icon: 'tune' },
                   { id: 'section-notifications', label: 'Thông báo', icon: 'notifications_active', count: `${NOTIFICATION_ROWS.length} mục` },
-                  { id: 'section-ai', label: 'AI Interview', icon: 'psychology', chip: 'Live v2.5' },
+                  { id: 'section-ai', label: 'AI Interview', icon: 'psychology', chip: 'Live' },
                 ] as const).map((n) => {
                   const active = activeNav === n.id;
                   return (
@@ -444,14 +521,50 @@ const AdminSystemSettingsPage: React.FC = () => {
                   <span className={`${ICON} text-[18px] text-primary`}>dns</span>
                   Hạ tầng kết nối AI
                 </span>
-                <span className="text-ds-label-sm text-outline-strong">Demo</span>
+                <span className="text-ds-label-sm text-outline-strong">
+                  {health ? `Cập nhật ${timeAgo(health.checkedAt)}` : 'Chưa có số liệu'}
+                </span>
               </div>
-              <HealthBar label="API DeepSeek / OpenAI" value="24ms (Ổn định)" pct={94} barCls="bg-secondary-teal" />
-              <HealthBar label="Bộ nhớ lưu trữ Audio/CV" value="38% (190GB / 500GB)" pct={38} barCls="bg-primary-container" />
-              <div className="flex items-center justify-between pt-1 text-ds-body-sm text-outline-strong">
-                <span>Pool kết nối DB: 14/50 đang hoạt động</span>
-                <Link to="/admin/audit" className="font-mono text-ds-label-sm font-semibold text-primary hover:underline">Chi tiết</Link>
-              </div>
+              {health ? (
+                <>
+                  <HealthBar
+                    label={`${health.provider} · ${health.model}`}
+                    value={health.providerConfigured ? 'Đã cấu hình API key' : 'Thiếu API key'}
+                    pct={health.providerConfigured ? 100 : 15}
+                    barCls={health.providerConfigured ? 'bg-secondary-teal' : 'bg-error'}
+                  />
+                  <HealthBar
+                    label="Lượt gọi AI 24 giờ"
+                    value={`${health.successCount24h}/${healthAttempts} lượt thành công`}
+                    pct={successPct}
+                    barCls="bg-primary-container"
+                  />
+                  <div className="flex items-center justify-between text-ds-body-sm">
+                    <span className="text-on-surface-variant">Độ trễ trung bình 24h</span>
+                    <span className="text-ds-label-md font-medium text-on-surface">
+                      {health.avgLatencyMs24h == null ? '—' : `${Math.round(health.avgLatencyMs24h)} ms`}
+                    </span>
+                  </div>
+                  <HealthBar
+                    label="Pool kết nối DB"
+                    value={`${health.dbPoolActive}/${health.dbPoolTotal} đang hoạt động`}
+                    pct={poolPct}
+                    barCls="bg-primary"
+                  />
+                  <div className="flex items-center justify-between pt-1 text-ds-body-sm text-outline-strong">
+                    <span>
+                      Token 24h: {(health.inputTokens24h + health.outputTokens24h).toLocaleString('vi-VN')}
+                      {' · '}Lỗi: {health.failureCount24h}
+                      {' · '}{health.requestCount24h} request
+                    </span>
+                    <Link to="/admin/audit" className="font-mono text-ds-label-sm font-semibold text-primary hover:underline">Chi tiết</Link>
+                  </div>
+                </>
+              ) : (
+                <p className="text-ds-body-sm text-on-surface-variant">
+                  {healthError || 'Chưa có số liệu vận hành AI.'}
+                </p>
+              )}
             </div>
           </div>
 
@@ -475,20 +588,47 @@ const AdminSystemSettingsPage: React.FC = () => {
                   </span>
                 </div>
                 <div className="flex flex-wrap items-center gap-4 md:col-span-2">
-                  <div className="flex h-16 w-16 shrink-0 items-center justify-center rounded-xl bg-surface-container-low p-1.5 shadow-sm">
-                    <span className={`${ICON} text-[28px] text-primary`}>smart_toy</span>
+                  <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-surface-container-low p-1.5 shadow-sm">
+                    {logo?.logoUrl
+                      ? <img src={logo.logoUrl} alt="Logo hệ thống" className="h-full w-full object-contain" />
+                      : <span className={`${ICON} text-[28px] text-primary`}>smart_toy</span>}
                   </div>
                   <div className="flex flex-col gap-1">
                     <div className="flex items-center gap-2">
-                      <button type="button" disabled title="Chức năng tải logo chưa khả dụng" className={`${adminButton('primary', 'h-9')} disabled:opacity-50`}>
-                        <span className={`${ICON} text-[18px]`}>cloud_upload</span>
-                        Tải ảnh mới
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                        className="hidden"
+                        onChange={(e) => void uploadLogo(e)}
+                      />
+                      <button
+                        type="button"
+                        onClick={pickLogo}
+                        disabled={logoBusy}
+                        className={`${adminButton('primary', 'h-9')} disabled:opacity-50`}
+                      >
+                        <span className={`${ICON} text-[18px]`}>{logoBusy ? 'progress_activity' : 'cloud_upload'}</span>
+                        {logoBusy ? 'Đang tải...' : 'Tải ảnh mới'}
                       </button>
-                      <button type="button" disabled className={`${adminButton('ghost', 'h-9')} disabled:opacity-50`}>Xóa</button>
+                      <button
+                        type="button"
+                        onClick={() => void removeLogo()}
+                        disabled={logoBusy || !logo?.logoUrl}
+                        className={`${adminButton('ghost', 'h-9')} disabled:opacity-50`}
+                      >
+                        Xóa
+                      </button>
                     </div>
                     <span className="text-ds-body-sm text-outline-strong">
-                      Định dạng PNG, SVG, JPG. Kích thước đề xuất 512x512px. Tối đa 2MB.
+                      Định dạng PNG, SVG, JPG, WEBP. Kích thước đề xuất 512x512px. Tối đa 2MB.
                     </span>
+                    {logo?.updatedAt && (
+                      <span className="text-ds-body-sm text-outline-strong">
+                        Cập nhật {timeAgo(logo.updatedAt)}{logo.updatedBy ? ` bởi ${logo.updatedBy}` : ''}
+                      </span>
+                    )}
+                    {logoError && <span className="text-ds-body-sm text-error">{logoError}</span>}
                   </div>
                 </div>
               </div>
@@ -694,6 +834,30 @@ const AdminSystemSettingsPage: React.FC = () => {
                     Model được tinh chỉnh với dữ liệu 50,000+ kịch bản phỏng vấn IT, Kinh doanh và Marketing theo tiêu chuẩn STAR.
                   </span>
                   <FieldError message={errors['ai.evaluatorModel']} />
+                </div>
+
+                <div className="flex flex-col gap-1 md:col-span-2">
+                  <label htmlFor="ai-prompt-config" className="text-ds-label-md font-semibold text-on-surface">
+                    Prompt hệ thống cho AI
+                  </label>
+                  <textarea
+                    id="ai-prompt-config"
+                    className={textareaClass}
+                    maxLength={2000}
+                    rows={5}
+                    placeholder="VD: Luôn trả lời bằng tiếng Việt, xưng hô lịch sự và tập trung vào kinh nghiệm thực tế của ứng viên."
+                    value={form['ai.promptConfig'] as string}
+                    onChange={(e) => setValue('ai.promptConfig', e.target.value)}
+                  />
+                  <div className="flex items-center justify-between text-ds-body-sm text-on-surface-variant">
+                    <span>
+                      Nối thêm vào system prompt của mọi lời gọi AI. Không thay thế quy tắc an toàn của hệ thống.
+                    </span>
+                    <span className="shrink-0 text-outline-strong">
+                      {(form['ai.promptConfig'] as string).length}/2000
+                    </span>
+                  </div>
+                  <FieldError message={errors['ai.promptConfig']} />
                 </div>
 
                 <div className="flex items-center justify-between gap-4 rounded-xl bg-surface-container-low/50 p-3 md:col-span-2">

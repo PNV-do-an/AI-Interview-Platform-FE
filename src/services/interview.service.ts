@@ -6,6 +6,7 @@ import {
   InterviewEvaluationRequest,
   InterviewReport,
   InterviewResult,
+  InterviewRuntimeConfig,
   InterviewSession,
   StartInterviewRequest,
   SubmitAnswerRequest,
@@ -16,6 +17,10 @@ const BASE = '/api/v1/mock-interviews';
 const InterviewService = {
   start: (body: StartInterviewRequest) =>
     httpService.post<ApiResponse<InterviewSession>>(BASE, body),
+
+  /** Tham số AI Interview admin đang áp; FE đọc trước khi mở phiên. */
+  getConfig: () =>
+    httpService.get<ApiResponse<InterviewRuntimeConfig>>(`${BASE}/config`),
 
   getMySessions: (params: { page?: number; size?: number }) =>
     httpService.get<ApiResponse<PagedResponse<InterviewSession>>>(`${BASE}/my`, { params }),

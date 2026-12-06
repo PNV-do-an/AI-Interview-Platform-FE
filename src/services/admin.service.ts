@@ -5,10 +5,10 @@ import {
 } from '../models/User.model';
 import { CvTemplate, CvTemplateSavePayload } from '../models/Cv.model';
 import {
-  AdminSettings, BulkRoleChangeRequest, BulkUserActionResult, CategoryGroupsResponse, DashboardRange, DashboardResponse,
-  JobReviewRequest, JobStatusCode, LockAccountRequest, ModerationAction, ModerationHistoryRow,
+  AdminSettings, AiHealth, BulkRoleChangeRequest, BulkUserActionResult, CategoryGroupsResponse, DashboardRange,
+  DashboardResponse, JobReviewRequest, JobStatusCode, LockAccountRequest, ModerationAction, ModerationHistoryRow,
   ModerationHistoryStats, ModerationJob, ModerationJobDetail, ModerationQueueStats, PermissionMatrix,
-  TopCvBatchImportRequest, TopCvBatchImportResult, TopCvImportRequest, TopCvImportResult,
+  SettingsLogo, TopCvBatchImportRequest, TopCvBatchImportResult, TopCvImportRequest, TopCvImportResult,
 } from '../models/AdminConsole.model';
 
 const BASE = '/api/v1/admin';
@@ -184,6 +184,20 @@ const AdminService = {
   /** PUT theo nhóm.key phẳng trong object lồng nhau; chỉ gửi key đã đổi. Lỗi -> 422 `{detail: {key: msg}}`, không ghi một phần. */
   updateSettings: (body: Record<string, Record<string, string | number | boolean>>) =>
     httpService.put<ApiResponse<AdminSettings>>(`${BASE}/settings`, body),
+
+  /** Logo hệ thống: data URL PNG/JPG/WEBP/SVG ≤ 2MB, tách khỏi GET settings chính. */
+  getLogo: () =>
+    httpService.get<ApiResponse<SettingsLogo>>(`${BASE}/settings/logo`),
+
+  updateLogo: (logoUrl: string) =>
+    httpService.put<ApiResponse<SettingsLogo>>(`${BASE}/settings/logo`, { logoUrl }),
+
+  deleteLogo: () =>
+    httpService.delete<ApiResponse<void>>(`${BASE}/settings/logo`),
+
+  /** Số liệu thật 24h + pool DB hiện tại để hiển thị thẻ sức khoẻ AI. */
+  getAiHealth: () =>
+    httpService.get<ApiResponse<AiHealth>>(`${BASE}/settings/ai-health`),
 
   /** Read-only (guard ADMIN): 4 nhóm phân loại employers thực nhập trên tin chưa xóa, giá trịBusyest first. */
   getCategories: () =>
