@@ -53,7 +53,7 @@ const MockInterviewsPage = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const { sessions, loading, error, successMsg, startSession, fetchMySessions } = useMockInterviewController();
+  const { sessions, loading, error, successMsg, startSession, fetchMySessions, config, fetchRuntimeConfig } = useMockInterviewController();
   const { jobs, fetchJobs } = useJobController();
 
   const [jobId, setJobId] = useState<number | ''>('');
@@ -64,10 +64,18 @@ const MockInterviewsPage = () => {
   const [interviewMode] = useState<'text' | 'avatar'>('avatar'); // text = browser TTS, avatar = live talking
   const scriptsRef = useRef<HTMLDivElement>(null);
 
+  const aiEnabled = config?.interviewEnabled !== false;
+  const maxAnswerSeconds = config?.maxAnswerSeconds ?? 180;
+  const sttEnabled = config?.sttEnabled !== false;
+
   useEffect(() => {
     if (user?.role === 'ROLE_USER') {
       fetchMySessions(0);
       fetchJobs(0, '');
+      // Tham số AI Interview admin đang áp (mặc định câu hỏi / thời gian / STT).
+      void fetchRuntimeConfig().then((cfg) => {
+        if (cfg) setQuestionCount(cfg.defaultQuestionCount);
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user]);
@@ -78,7 +86,7 @@ const MockInterviewsPage = () => {
   }, [params]);
 
   const start = useCallback(async (mode: InterviewMode, overrides?: { jobId?: number; topic?: string }) => {
-    if (busy) return;
+    if (busy || !aiEnabled) return;
     setBusy(true);
     // questionCount đi cùng mọi mode; AVATAR dùng nó làm trần lượt hội thoại.
     const session = await startSession({
@@ -93,7 +101,7 @@ const MockInterviewsPage = () => {
       localStorage.setItem('ai_interview_mode', interviewMode);
       navigate(`/mock-interviews/${session.id}`);
     }
-  }, [busy, jobId, topic, questionCount, startSession, navigate, interviewMode]);
+  }, [busy, jobId, topic, questionCount, startSession, navigate, interviewMode, aiEnabled]);
 
   const startTopic = (t: string) => {
     if (!t.trim()) return;
@@ -111,10 +119,11 @@ const MockInterviewsPage = () => {
 
   const jobList = jobs?.content ?? [];
   const selectedJob = jobList.find(j => j.id === jobId);
-  const canStart = jobId !== '' && !busy;
+  const canStart = jobId !== '' && !busy && aiEnabled;
   const recent = (sessions?.content ?? []).slice(0, 5);
   const visibleTopics = TOPIC_GROUPS[group].topics.length ? TOPIC_GROUPS[group].topics : ALL_TOPICS;
   const doneCount = sessions?.content.filter(s => s.status === 'COMPLETED').length ?? 0;
+  const questionCounts = Array.from(new Set([...QUESTION_COUNTS, questionCount])).sort((a, b) => a - b);
 
   return (
     <div className="flex flex-col gap-space-xl">
@@ -132,6 +141,14 @@ const MockInterviewsPage = () => {
           Lịch sử & Đánh giá
         </Link>}
       />
+
+      {/* Admin tắt AI Interview -> chặn mọi nút bắt đầu, hiển thị lý do rõ ràng */}
+      {!aiEnabled && (
+        <div className="flex items-start gap-2 rounded-xl bg-error-container px-4 py-3 text-ds-body-md text-on-error-container">
+          <span className={`${ICON} text-[20px]`}>info</span>
+          <span>Phòng phỏng vấn AI đang tạm tắt bởi quản trị viên. Vui lòng quay lại sau.</span>
+        </div>
+      )}
 
       {/* Hero "AI Copilot Mock Interview" — bỏ ô hạn mức lượt (BE không quota) */}
       <section className="rounded-xl bg-gradient-to-r from-primary-container to-secondary p-space-xl text-on-primary shadow-md">
@@ -176,6 +193,9 @@ const MockInterviewsPage = () => {
               </span>
               <span className="rounded-full bg-slate-50 px-3 py-1 text-slate-600">
                 Phản hồi tức thì
+              </span>
+              <span className="rounded-full bg-slate-50 px-3 py-1 text-slate-600">
+                {maxAnswerSeconds}s mỗi câu
               </span>
             </div>
             <button
@@ -228,6 +248,7 @@ const MockInterviewsPage = () => {
             <p className="flex-1 text-ds-body-sm text-slate-600">
               Phòng phỏng vấn trực tiếp: AI hỏi bằng giọng nói qua trình duyệt, bạn trả lời và transcript
               được lưu theo từng lượt. Kết thúc phiên, hệ thống tự tổng hợp báo cáo và chấm điểm 5 chiều.
+              {!sttEnabled && ' Trả lời bằng micro đang tắt — bạn sẽ gõ câu trả lời.'}
             </p>
             <button
               type="button"
@@ -310,7 +331,7 @@ const MockInterviewsPage = () => {
             Áp dụng cho luyện theo tin và luyện chủ đề · phòng Video Call hỏi theo lượt hội thoại
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
-            {QUESTION_COUNTS.map(n => (
+            {questionCounts.map(n => (
               <button
                 key={n}
                 type="button"

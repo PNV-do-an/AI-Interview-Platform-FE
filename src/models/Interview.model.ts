@@ -32,6 +32,18 @@ export interface InterviewSession {
   overallScore?: number;
   createdAt: string;
   completedAt?: string;
+  /** Thời gian trả lời tối đa mỗi câu do admin cấu hình (giây). */
+  maxAnswerSeconds?: number;
+  /** Admin có bật nhận dạng giọng nói cho phòng phỏng vấn hay không. */
+  sttEnabled?: boolean;
+}
+
+/** GET /api/v1/mock-interviews/config — tham số AI Interview admin đang áp. */
+export interface InterviewRuntimeConfig {
+  interviewEnabled: boolean;
+  defaultQuestionCount: number;
+  maxAnswerSeconds: number;
+  sttEnabled: boolean;
 }
 
 export interface InterviewAnswer {

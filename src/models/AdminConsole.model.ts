@@ -294,7 +294,36 @@ export interface AdminSettings {
     sttEnabled: boolean;
     promptConfig: string;
   };
-  meta: { lastUpdatedAt: string | null; lastUpdatedBy: string | null };
+  meta: { lastUpdatedAt: string | null; lastUpdatedBy: string | null; version: string };
+}
+
+/** GET/PUT /admin/settings/logo — logo hệ thống tách khỏi payload settings chính. */
+export interface SettingsLogo {
+  /** data URL hoặc null khi dùng logo mặc định của giao diện. */
+  logoUrl: string | null;
+  updatedAt: string | null;
+  updatedBy: string | null;
+}
+
+/** GET /admin/settings/ai-health — số liệu thật của AI engine trong 24 giờ. */
+export interface AiHealth {
+  providerConfigured: boolean;
+  provider: string;
+  model: string;
+  evaluatorModel: string;
+  requestCount24h: number;
+  successCount24h: number;
+  failureCount24h: number;
+  /** null khi chưa có attempt nào trong 24h. */
+  avgLatencyMs24h: number | null;
+  inputTokens24h: number;
+  outputTokens24h: number;
+  dbPoolActive: number;
+  dbPoolIdle: number;
+  dbPoolTotal: number;
+  interviewEnabled: boolean;
+  sttEnabled: boolean;
+  checkedAt: string;
 }
 
 /** 422 của PUT /settings: `detail` là map "nhóm.key" -> thông báo lỗi tiếng Việt. */
