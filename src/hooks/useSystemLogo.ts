@@ -1,4 +1,4 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import AdminService from '../services/admin.service';
 import { SettingsLogo } from '../models/AdminConsole.model';
 
@@ -36,6 +36,10 @@ export const useSystemLogo = () => {
     }
     emitChange();
   }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
 
   return { logo, refresh };
 };
