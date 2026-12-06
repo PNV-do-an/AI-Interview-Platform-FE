@@ -12,6 +12,7 @@ import {
   timeAgo,
 } from '../components/adminKit';
 import { useSystemLogo } from '../../hooks/useSystemLogo';
+import { refreshPublicSettings } from '../../hooks/usePublicSettings';
 
 /**
  * Cấu hình hệ thống (mockup Stitch `cấu hình hệ thống`) — DATA page.
@@ -365,6 +366,9 @@ const AdminSystemSettingsPage: React.FC = () => {
       setLoaded(body);
       setForm(toFlat(body));
       setErrors({});
+      if (group === 'general') {
+        void refreshPublicSettings();
+      }
       showToast('Đã lưu cấu hình thành công');
     } catch (err: unknown) {
       if (!alive.current) return;

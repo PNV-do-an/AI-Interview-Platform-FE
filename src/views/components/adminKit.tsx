@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { parseServerTimestamp } from '../../utils/date';
 import { Role } from '../../models/User.model';
+import { getCachedPublicSettings, timezoneToIana } from '../../hooks/usePublicSettings';
 
 /**
  * Bộ primitive dùng chung cho Admin Console (mockup Stitch 2026-10-21).
@@ -283,7 +284,7 @@ export const Pagination: React.FC<{
   return (
     <div className="flex flex-col sm:flex-row items-center justify-between gap-space-sm pt-space-md">
       <span className="text-ds-body-sm text-on-surface-variant">
-        Hiển thị {from}–{to} trên {total.toLocaleString('vi-VN')} bản ghi
+        Hiển thị {from}–{to} trên {total.toLocaleString(getCachedPublicSettings().defaultLanguage || 'vi-VN')} bản ghi
       </span>
       <div className="flex items-center gap-1.5">
         <button
@@ -310,13 +311,18 @@ export const Pagination: React.FC<{
   );
 };
 
-/** fmt: 'datetime' | 'date' | 'time' | 'relative'. BE trả LocalDateTime naive -> parseServerTimestamp. */export const fmtServer = (value: string | null | undefined, mode: 'datetime' | 'date' | 'time' = 'datetime'): string => {
+/** fmt: 'datetime' | 'date' | 'time' | 'relative'. BE trả LocalDateTime naive -> parseServerTimestamp. */
+export const fmtServer = (value: string | null | undefined, mode: 'datetime' | 'date' | 'time' = 'datetime'): string => {
   const d = parseServerTimestamp(value);
   if (!d) return '—';
-  const locale = 'vi-VN';
-  if (mode === 'date') return d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' });
-  if (mode === 'time') return d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
-  return `${d.toLocaleDateString(locale, { day: '2-digit', month: '2-digit', year: 'numeric' })} ${d.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })}`;
+  const ps = getCachedPublicSettings();
+  const locale = ps.defaultLanguage || 'vi-VN';
+  const timeZone = timezoneToIana(ps.timezone);
+  const dateOpts: Intl.DateTimeFormatOptions = { day: '2-digit', month: '2-digit', year: 'numeric', timeZone };
+  const timeOpts: Intl.DateTimeFormatOptions = { hour: '2-digit', minute: '2-digit', timeZone };
+  if (mode === 'date') return d.toLocaleDateString(locale, dateOpts);
+  if (mode === 'time') return d.toLocaleTimeString(locale, timeOpts);
+  return `${d.toLocaleDateString(locale, dateOpts)} ${d.toLocaleTimeString(locale, timeOpts)}`;
 };
 
 export const timeAgo = (value: string | null | undefined): string => {
