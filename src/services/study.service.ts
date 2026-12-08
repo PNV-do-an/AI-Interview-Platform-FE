@@ -3,19 +3,41 @@ import { ApiResponse } from '../models/Api.model';
 import { PagedResponse } from '../models/User.model';
 import {
   AnswerEvaluationResponse,
+  CreateQuestionSetRequest,
+  ProgramSummaryResponse,
   ProgramType,
   QuestionResponse,
+  SkillOptionResponse,
+  SkillSelection,
+  StudyHistoryItemResponse,
   StudyProgramResponse,
+  StudyQuestionSetResponse,
+  StudySubtopicResponse,
+  StudyTopicAnswersResponse,
   TopicResponse,
 } from '../models/Study.model';
 
 const STUDY = '/api/v1/study';
 
 const StudyService = {
+  getSkillOptions: () =>
+    httpService.get<ApiResponse<SkillOptionResponse[]>>(`${STUDY}/skill-options`),
+
+  getSubtopics: (skillName: string) =>
+    httpService.get<ApiResponse<StudySubtopicResponse[]>>(`${STUDY}/subtopics`, { params: { skillName } }),
+
+  getQuestionSets: (params: { skillName: string; difficulty: string; type?: string; language?: string }) =>
+    httpService.get<ApiResponse<StudyQuestionSetResponse[]>>(`${STUDY}/question-sets`, { params }),
+
+  createQuestionSet: (body: CreateQuestionSetRequest) =>
+    httpService.post<ApiResponse<StudyQuestionSetResponse>>(`${STUDY}/question-sets`, body),
+
   generateProgram: (body: {
-    programType: ProgramType;
+    programType?: ProgramType;
     targetPosition?: string;
     questionsPerTopic?: number;
+    gapSkills?: string[];
+    skills: SkillSelection[];
   }) =>
     httpService.post<ApiResponse<StudyProgramResponse>>(`${STUDY}/generate`, body),
 
@@ -33,6 +55,17 @@ const StudyService = {
 
   submitAnswer: (topicId: number, body: { questionId: number; answer: string }) =>
     httpService.post<ApiResponse<AnswerEvaluationResponse>>(`${STUDY}/topics/${topicId}/answer`, body),
+
+  getSummary: (id: number) =>
+    httpService.get<ApiResponse<ProgramSummaryResponse>>(`${STUDY}/programs/${id}/summary`),
+
+  getAnswers: (id: number, topicId?: number) =>
+    httpService.get<ApiResponse<StudyTopicAnswersResponse[]>>(`${STUDY}/programs/${id}/answers`, {
+      params: topicId == null ? undefined : { topicId },
+    }),
+
+  getHistory: (params: { page?: number; size?: number }) =>
+    httpService.get<ApiResponse<PagedResponse<StudyHistoryItemResponse>>>(`${STUDY}/history`, { params }),
 };
 
 export default StudyService;
