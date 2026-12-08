@@ -110,7 +110,21 @@ export interface AiCreditPackage {
 
 export interface AiCreditBalance {
   balance: number;
+  balanceMicro?: number;
   todayUsage: number;
+}
+
+export interface AiPrice {
+  id: number;
+  provider: string;
+  model: string;
+  unit: 'TEXT_INPUT' | 'TEXT_OUTPUT' | 'AUDIO_SECOND' | 'FIXED_REQUEST' | string;
+  priceMicroPerUnit: number;
+  providerPriceUsdPerMillion?: number | null;
+  currency?: string;
+  pricingSource?: string;
+  pricingNotes?: string;
+  effectiveFrom: string;
 }
 
 export interface PaymentMetrics {

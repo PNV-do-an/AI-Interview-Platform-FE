@@ -44,6 +44,7 @@ import PublicPricingPage from './views/pages/PublicPricingPage';
 import MyOrdersPage from './views/pages/MyOrdersPage';
 import PaymentResultPage from './views/pages/PaymentResultPage';
 import PaymentsPage from './views/pages/PaymentsPage';
+import AiCreditsPage from './views/pages/AiCreditsPage';
 // TẠM TẮT (24/11/2026): luồng booking/mentor.
 // import MyBookingsPage from './views/pages/MyBookingsPage';
 // import MentorPricingPage from './views/pages/MentorPricingPage';
@@ -68,6 +69,8 @@ import AdminDashboardPage from './views/pages/AdminDashboardPage';
 import AdminUserDetailPage from './views/pages/AdminUserDetailPage';
 import AdminSystemSettingsPage from './views/pages/AdminSystemSettingsPage';
 import AdminAccountSettingsPage from './views/pages/AdminAccountSettingsPage';
+import AdminStudyContentPage from './views/pages/AdminStudyContentPage';
+import AdminAiPricingPage from './views/pages/AdminAiPricingPage';
 import CandidateEvaluationPage from './views/pages/CandidateEvaluationPage';
 import RubricStudioPage from './views/pages/RubricStudioPage';
 import HiringAnalyticsPage from './views/pages/HiringAnalyticsPage';
@@ -122,6 +125,7 @@ const App: React.FC = () => {
               <Route path="/jobs/:id" element={<JobDetailPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
               <Route path="/payments" element={<PaymentsPage />} />
+              <Route path="/ai-credits" element={<AiCreditsPage />} />
               <Route path="/packages" element={<PackagesPage />} />
               {/* Ví nội bộ đã bỏ: người dùng mua gói trực tiếp qua payOS. */}
               <Route path="/wallet" element={<Navigate to="/packages" replace />} />
@@ -195,9 +199,11 @@ const App: React.FC = () => {
                 <Route path="/admin/users" element={<AdminUserManagementPage />} />
                 <Route path="/admin/users/:id" element={<AdminUserDetailPage />} />
                 <Route path="/admin/categories" element={<AdminCategoryPage />} />
+                <Route path="/admin/study-content" element={<AdminStudyContentPage />} />
                 <Route path="/admin/cv-templates" element={<AdminCvTemplatePage />} />
                 <Route path="/admin/audit" element={<AdminAuditLogPage />} />
                 <Route path="/admin/settings" element={<AdminSystemSettingsPage />} />
+                <Route path="/admin/ai-pricing" element={<AdminAiPricingPage />} />
                 <Route path="/admin/account" element={<AdminAccountSettingsPage />} />
               </Route>
             </Route>

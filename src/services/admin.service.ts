@@ -10,6 +10,19 @@ import {
   ModerationHistoryStats, ModerationJob, ModerationJobDetail, ModerationQueueStats, PermissionMatrix,
   TopCvBatchImportRequest, TopCvBatchImportResult, TopCvImportRequest, TopCvImportResult,
 } from '../models/AdminConsole.model';
+import {
+  AdminQuestionResponse,
+  AdminQuestionSetResponse,
+  DifficultyLevel,
+  QuestionDuplicateResponse,
+  QuestionReviewStatus,
+  QuestionSetScope,
+  QuestionType,
+  SkillSubtopicResponse,
+  SubtopicSuggestionResponse,
+  SubtopicCoverageResponse,
+} from '../models/Study.model';
+import { AiPrice } from '../models/Payment.model';
 
 const BASE = '/api/v1/admin';
 
@@ -204,6 +217,87 @@ const AdminService = {
 
   deleteCvTemplate: (id: string) =>
     httpService.delete<ApiResponse<void>>(`${BASE}/cv-templates/${id}`),
+
+  getStudyQuestionSets: (params: {
+    skillKey?: string;
+    difficulty?: DifficultyLevel;
+    scope?: QuestionSetScope;
+    page?: number;
+    size?: number;
+  }) => httpService.get<ApiResponse<PagedResponse<AdminQuestionSetResponse>>>(`${BASE}/question-sets`, { params }),
+
+  getStudyQuestionSet: (id: number) =>
+    httpService.get<ApiResponse<AdminQuestionSetResponse>>(`${BASE}/question-sets/${id}`),
+
+  updateStudyQuestionSet: (id: number, body: { setName: string; theme: string }) =>
+    httpService.put<ApiResponse<AdminQuestionSetResponse>>(`${BASE}/question-sets/${id}`, body),
+
+  deleteStudyQuestionSet: (id: number) =>
+    httpService.delete<ApiResponse<void>>(`${BASE}/question-sets/${id}`),
+
+  createStudyQuestionSet: (body: {
+    scope: QuestionSetScope;
+    skillName: string;
+    difficulty: DifficultyLevel;
+    questionType: QuestionType;
+    language?: string;
+    targetSize?: number;
+    subtopicKey?: string;
+    setNames?: string[];
+    archetypes?: string[];
+  }) => httpService.post<ApiResponse<AdminQuestionSetResponse>>(`${BASE}/question-sets`, body),
+
+  suggestStudySubtopics: (body: { skillKey: string; language?: string }) =>
+    httpService.post<ApiResponse<SubtopicSuggestionResponse[]>>(`${BASE}/question-sets/subtopics/suggest`, body),
+
+  addStudyQuestion: (setId: number, body: {
+    questionText: string;
+    correctAnswer?: string;
+    explanation?: string;
+    archetype?: string;
+    options?: string[];
+  }) => httpService.post<ApiResponse<AdminQuestionResponse>>(`${BASE}/question-sets/${setId}/questions`, body),
+
+  reviewStudyQuestion: (setId: number, questionId: number, reviewStatus: QuestionReviewStatus) =>
+    httpService.patch<ApiResponse<AdminQuestionResponse>>(`${BASE}/question-sets/${setId}/questions/${questionId}`, { reviewStatus }),
+
+  updateStudyQuestion: (setId: number, questionId: number, body: {
+    questionText: string;
+    correctAnswer?: string;
+    explanation?: string;
+    archetype?: string;
+    options?: string[];
+  }) => httpService.put<ApiResponse<AdminQuestionResponse>>(`${BASE}/question-sets/${setId}/questions/${questionId}`, body),
+
+  getStudyDuplicates: (skillKey: string) =>
+    httpService.get<ApiResponse<QuestionDuplicateResponse[]>>(`${BASE}/question-sets/duplicates`, { params: { skillKey } }),
+
+  getStudyCoverage: (skillKey: string) =>
+    httpService.get<ApiResponse<SubtopicCoverageResponse>>(`${BASE}/question-sets/coverage`, { params: { skillKey } }),
+
+  saveStudySubtopics: (skillKey: string, subtopics: Array<{ key: string; name: string }>) =>
+    httpService.put<ApiResponse<SkillSubtopicResponse[]>>(`${BASE}/skills/${encodeURIComponent(skillKey)}/subtopics`, { subtopics }),
+
+  renameStudySubtopic: (id: number, name: string) =>
+    httpService.patch<ApiResponse<SkillSubtopicResponse>>(`${BASE}/subtopics/${id}`, { name }),
+
+  promoteStudySubtopic: (id: number) =>
+    httpService.post<ApiResponse<SkillSubtopicResponse>>(`${BASE}/subtopics/${id}/promote`, {}),
+
+  mergeStudySubtopic: (id: number, targetId: number) =>
+    httpService.post<ApiResponse<SkillSubtopicResponse>>(`${BASE}/subtopics/${id}/merge`, { targetId }),
+
+  getAiPricing: (params?: { provider?: string; model?: string; unit?: string }) =>
+    httpService.get<ApiResponse<AiPrice[]>>(`${BASE}/ai-pricing`, { params }),
+
+  createAiPricing: (body: Omit<AiPrice, 'id'>) =>
+    httpService.post<ApiResponse<AiPrice>>(`${BASE}/ai-pricing`, body),
+
+  updateAiPricing: (id: number, body: Omit<AiPrice, 'id'>) =>
+    httpService.put<ApiResponse<AiPrice>>(`${BASE}/ai-pricing/${id}`, body),
+
+  deleteAiPricing: (id: number) =>
+    httpService.delete<ApiResponse<void>>(`${BASE}/ai-pricing/${id}`),
 };
 
 export default AdminService;
