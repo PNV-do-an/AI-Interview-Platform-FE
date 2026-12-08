@@ -53,8 +53,10 @@ const NAV: { title: string; items: AdminNavItem[] }[] = [
     title: 'Hệ thống & Thiết lập',
     items: [
       { to: '/admin/categories', label: 'Danh mục & Ngành nghề', icon: 'layers', roles: ['ROLE_ADMIN'] },
+      { to: '/admin/study-content', label: 'Question Bank & Taxonomy', icon: 'quiz', roles: ['ROLE_ADMIN'] },
       { to: '/admin/cv-templates', label: 'Mẫu CV', icon: 'description', roles: ['ROLE_ADMIN'] },
       { to: '/admin/settings', label: 'Cấu hình & AI Engine', icon: 'tune', roles: ['ROLE_ADMIN'] },
+      { to: '/admin/ai-pricing', label: 'Bảng giá AI', icon: 'price_check', roles: ['ROLE_ADMIN'] },
       { to: '/admin/account', label: 'Tài khoản quản trị', icon: 'manage_accounts', roles: ['ROLE_ADMIN'] },
     ],
   },
