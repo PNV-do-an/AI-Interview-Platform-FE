@@ -168,6 +168,12 @@ const JobApprovalPage: React.FC = () => {
 
   // Cào JD TopCV — chỉ ROLE_ADMIN thấy nút. Bấm là gọi /topcv/auto, BE tự lấy JD IT.
   const [crawlBusy, setCrawlBusy] = useState(false);
+  const [importOpen, setImportOpen] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importLimit, setImportLimit] = useState('0');
+  const [topcvUrl, setTopcvUrl] = useState('');
+  const [batchText, setBatchText] = useState('');
+  const [importResult, setImportResult] = useState<string>('');
 
   const alive = useRef(true);
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -343,6 +349,55 @@ const JobApprovalPage: React.FC = () => {
     }
   };
 
+  /**
+   * Cào dữ liệu thủ công: TopCV 1 URL, TopCV nhiều URL/trang danh sách,
+   * TopCV tự động hoặc ITviec tự động. limit = 0 -> BE dùng mặc định.
+   */
+  const runImport = async (mode: 'topcv' | 'topcv-batch' | 'topcv-auto' | 'itviec-auto') => {
+    if (importBusy) return;
+    setImportBusy(true);
+    setImportResult('');
+    try {
+      const limit = Number(importLimit) || 0;
+      if (mode === 'topcv') {
+        if (!topcvUrl.trim()) {
+          setImportResult('Nhập URL bài đăng TopCV trước.');
+          return;
+        }
+        const res = await AdminService.importTopCvJob({ url: topcvUrl.trim() });
+        const job = res.data.data;
+        setImportResult(res.data.message || `Đã lấy JD "${job?.title ?? ''}".`);
+      } else if (mode === 'topcv-batch') {
+        const text = batchText.trim();
+        if (!text) {
+          setImportResult('Nhập URL bài đăng hoặc trang danh sách TopCV trước.');
+          return;
+        }
+        // Dòng đầu là URL bài đăng/trang danh sách, các dòng sau (nếu có) là các URL cụ thể.
+        const lines = text.split(/[\n,\s]+/).map((s) => s.trim()).filter(Boolean);
+        const isSingle = lines.length === 1;
+        const res = await AdminService.importTopCvJobs(
+          isSingle ? { url: lines[0], limit } : { urls: lines, limit },
+        );
+        const data = res.data.data;
+        setImportResult(res.data.message || `Đã lấy ${data?.imported ?? 0} JD TopCV.`);
+      } else if (mode === 'topcv-auto') {
+        const res = await AdminService.importTopCvAuto(limit);
+        const data = res.data.data;
+        setImportResult(res.data.message || `Đã lấy ${data?.imported ?? 0} JD IT từ TopCV.`);
+      } else {
+        const res = await AdminService.importItviecAuto(limit);
+        const data = res.data.data;
+        setImportResult(res.data.message || `Đã lấy ${data?.imported ?? 0} JD IT từ ITviec.`);
+      }
+      await loadList();
+    } catch (err) {
+      setImportResult(errorText(err, 'Không cào được dữ liệu.'));
+    } finally {
+      if (alive.current) setImportBusy(false);
+    }
+  };
+
   const exportReport = useCallback(() => {    const header = ['Ma JD', 'Tieu de', 'Cong ty', 'Nha tuyen dung', 'Email', 'Trang thai', 'Gui duyet', 'Quyet dinh', 'Ghi chu'];
     const lines = rows.map((r) => [
       r.id, r.title, r.companyName, r.employerName, r.employerEmail,
@@ -407,6 +462,16 @@ const JobApprovalPage: React.FC = () => {
             {isAdmin && (
               <button
                 type="button"
+                onClick={() => setImportOpen((v) => !v)}
+                className="h-10 px-space-md rounded-xl bg-surface-container-lowest hover:bg-surface-container-low text-on-surface text-ds-label-md transition-all flex items-center gap-2 border border-surface-container-high shadow-sm cursor-pointer"
+              >
+                <span className={`${ICON} text-[18px] text-on-surface-variant`}>cloud_upload</span>
+                <span className="font-medium">Cào dữ liệu</span>
+              </button>
+            )}
+            {isAdmin && (
+              <button
+                type="button"
                 onClick={() => void runAutoCrawl()}
                 disabled={crawlBusy}
                 title="Tự động lấy JD IT: ưu tiên TopCV, nếu bị chặn sẽ chuyển sang ITviec"
@@ -467,6 +532,104 @@ const JobApprovalPage: React.FC = () => {
           )}
         </div>
       </div>
+
+      {isAdmin && importOpen && (
+        <div className="mx-space-xl mt-space-md rounded-xl bg-surface-container-lowest border border-surface-container shadow-sm p-space-lg flex flex-col gap-space-md">
+          <div className="flex items-start justify-between gap-3">
+            <div>
+              <h2 className="m-0 text-ds-headline-sm font-bold text-on-surface">Cào JD từ nguồn ngoài</h2>
+              <p className="m-0 mt-0.5 text-ds-body-sm text-on-surface-variant">
+                Tin lấy được sẽ được đăng ngay (OPEN) và bỏ qua hàng đợi duyệt. Giới hạn 0 = mặc định của BE.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setImportOpen(false)}
+              className="h-8 px-2 rounded-lg bg-surface-container-low text-on-surface-variant text-ds-label-sm border-0 cursor-pointer"
+            >
+              Đóng
+            </button>
+          </div>
+
+          <div className="flex flex-wrap items-end gap-space-sm">
+            <label className="flex flex-col gap-1">
+              <span className="text-ds-label-sm text-on-surface-variant">Giới hạn số tin</span>
+              <input
+                type="number"
+                min={0}
+                max={50}
+                value={importLimit}
+                onChange={(e) => setImportLimit(e.target.value)}
+                className="h-9 w-28 rounded-lg border border-outline-variant bg-surface-container-lowest px-2 text-ds-body-sm text-on-surface"
+              />
+            </label>
+            <button
+              type="button"
+              disabled={importBusy}
+              onClick={() => void runImport('topcv-auto')}
+              className="h-9 px-space-md rounded-lg bg-primary-fixed text-on-primary-fixed text-ds-label-sm font-semibold border border-primary/20 cursor-pointer disabled:opacity-50"
+            >
+              TopCV tự động
+            </button>
+            <button
+              type="button"
+              disabled={importBusy}
+              onClick={() => void runImport('itviec-auto')}
+              className="h-9 px-space-md rounded-lg bg-primary-fixed text-on-primary-fixed text-ds-label-sm font-semibold border border-primary/20 cursor-pointer disabled:opacity-50"
+            >
+              ITviec tự động
+            </button>
+          </div>
+
+          <div className="grid grid-cols-1 gap-space-md lg:grid-cols-2">
+            <div className="flex flex-col gap-2 rounded-lg bg-surface-container-low p-space-md">
+              <span className="text-ds-label-md font-semibold text-on-surface">Một bài đăng TopCV</span>
+              <input
+                value={topcvUrl}
+                onChange={(e) => setTopcvUrl(e.target.value)}
+                placeholder="https://www.topcv.vn/viec-lam/..."
+                className="h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-2 text-ds-body-sm text-on-surface"
+              />
+              <button
+                type="button"
+                disabled={importBusy}
+                onClick={() => void runImport('topcv')}
+                className="h-9 self-start px-space-md rounded-lg bg-primary text-on-primary text-ds-label-sm font-semibold border-0 cursor-pointer disabled:opacity-50"
+              >
+                Lấy bài đăng
+              </button>
+            </div>
+            <div className="flex flex-col gap-2 rounded-lg bg-surface-container-low p-space-md">
+              <span className="text-ds-label-md font-semibold text-on-surface">Nhiều URL / trang danh sách TopCV</span>
+              <textarea
+                value={batchText}
+                onChange={(e) => setBatchText(e.target.value)}
+                rows={3}
+                placeholder="Một URL trang danh sách hoặc mỗi dòng một URL bài đăng"
+                className="rounded-lg border border-outline-variant bg-surface-container-lowest px-2 py-1.5 text-ds-body-sm text-on-surface resize-y"
+              />
+              <button
+                type="button"
+                disabled={importBusy}
+                onClick={() => void runImport('topcv-batch')}
+                className="h-9 self-start px-space-md rounded-lg bg-primary text-on-primary text-ds-label-sm font-semibold border-0 cursor-pointer disabled:opacity-50"
+              >
+                Lấy hàng loạt
+              </button>
+            </div>
+          </div>
+
+          {importBusy && (
+            <p className="m-0 flex items-center gap-2 text-ds-body-sm text-on-surface-variant">
+              <span className={`${ICON} animate-spin text-[18px]`}>progress_activity</span>
+              Đang cào dữ liệu, vui lòng chờ...
+            </p>
+          )}
+          {importResult && (
+            <p className="m-0 rounded-lg bg-surface-container px-3 py-2 text-ds-body-sm text-on-surface">{importResult}</p>
+          )}
+        </div>
+      )}
 
       {flash && (
         <div className={`mx-space-xl mt-space-md rounded-xl px-4 py-3 text-ds-body-md flex items-center gap-2 ${flash.tone === 'ok' ? 'bg-secondary-container text-on-secondary-container' : 'bg-error-container text-on-error-container'}`}>

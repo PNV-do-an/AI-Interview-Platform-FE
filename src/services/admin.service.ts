@@ -5,10 +5,10 @@ import {
 } from '../models/User.model';
 import { CvTemplate, CvTemplateSavePayload } from '../models/Cv.model';
 import {
-  AdminSettings, AiHealth, BulkRoleChangeRequest, BulkUserActionResult, CategoryGroupsResponse, DashboardRange,
+  AdminPosition, AdminSettings, AiHealth, BulkRoleChangeRequest, BulkUserActionResult, CategoryGroupsResponse, DashboardRange,
   DashboardResponse, JobReviewRequest, JobStatusCode, LockAccountRequest, ModerationAction, ModerationHistoryRow,
   ModerationHistoryStats, ModerationJob, ModerationJobDetail, ModerationQueueStats, PermissionMatrix,
-  SettingsLogo, TopCvBatchImportRequest, TopCvBatchImportResult, TopCvImportRequest, TopCvImportResult,
+  PositionRequest, SettingsLogo, TopCvBatchImportRequest, TopCvBatchImportResult, TopCvImportRequest, TopCvImportResult,
 } from '../models/AdminConsole.model';
 
 const BASE = '/api/v1/admin';
@@ -153,6 +153,38 @@ const AdminService = {
     httpService.post<ApiResponse<TopCvBatchImportResult>>(
       `${BASE}/jobs/import/auto`, undefined, { params: { limit }, timeout: TOPCV_IMPORT_TIMEOUT },
     ),
+
+  /** ADMIN-only: cào danh sách JD IT mặc định của TopCV. */
+  importTopCvAuto: (limit: number) =>
+    httpService.post<ApiResponse<TopCvBatchImportResult>>(
+      `${BASE}/jobs/import/topcv/auto`, undefined, { params: { limit }, timeout: TOPCV_IMPORT_TIMEOUT },
+    ),
+
+  /** ADMIN-only: cào danh sách JD IT từ ITviec. */
+  importItviecAuto: (limit: number) =>
+    httpService.post<ApiResponse<TopCvBatchImportResult>>(
+      `${BASE}/jobs/import/itviec/auto`, undefined, { params: { limit }, timeout: TOPCV_IMPORT_TIMEOUT },
+    ),
+
+  // --- Danh mục vị trí (ADMIN-only) ---
+  getPositions: (params: { page?: number; size?: number; search?: string; active?: boolean }) =>
+    httpService.get<ApiResponse<PagedResponse<AdminPosition>>>(`${BASE}/positions`, { params }),
+
+  getPosition: (id: number) =>
+    httpService.get<ApiResponse<AdminPosition>>(`${BASE}/positions/${id}`),
+
+  createPosition: (body: PositionRequest) =>
+    httpService.post<ApiResponse<AdminPosition>>(`${BASE}/positions`, body, { timeout: 120_000 }),
+
+  updatePosition: (id: number, body: PositionRequest) =>
+    httpService.put<ApiResponse<AdminPosition>>(`${BASE}/positions/${id}`, body, { timeout: 120_000 }),
+
+  /** AI trích xuất kỹ năng từ JD, chưa lưu. */
+  extractPositionSkills: (jdText: string) =>
+    httpService.post<ApiResponse<string[]>>(`${BASE}/positions/extract-skills`, { jdText }, { timeout: 120_000 }),
+
+  changePositionStatus: (id: number, active: boolean) =>
+    httpService.patch<ApiResponse<AdminPosition>>(`${BASE}/positions/${id}/status`, undefined, { params: { active } }),
 
   /** Param lọc quyết định tên là `decision` (không phải `action`). */
   getModerationHistory: (params: {

@@ -163,3 +163,47 @@ export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
   REJECTED: 'Không đạt',
   CANCELLED: 'Đã huỷ',
 };
+
+/** GET /api/v1/applications/{id} — chi tiết đơn + timeline trạng thái. */
+export interface ApplicationStatusTimelineEntry {
+  status: ApplicationStatus;
+  changedAt: string;
+  note?: string | null;
+}
+
+export interface ApplicationDetail {
+  id: number;
+  jobId: number;
+  jobTitle: string;
+  companyName: string;
+  score?: number | null;
+  feedback?: string | null;
+  coverLetter?: string | null;
+  status: ApplicationStatus;
+  slot?: Slot | null;
+  createdAt: string;
+  updatedAt?: string | null;
+  candidateId: number;
+  candidateName: string;
+  candidateEmail?: string | null;
+  interviewerId?: number | null;
+  interviewerName?: string | null;
+  statusHistory?: ApplicationStatusTimelineEntry[];
+}
+
+/** GET /api/v1/applications/jobs/{jobId}/funnel — phễu ứng tuyển theo vòng (FR-ASM-03). */
+export interface ApplicationFunnelStage {
+  status: ApplicationStatus;
+  reached: number;
+  /** null ở bước cuối. */
+  advanced?: number | null;
+  /** advanced / reached; null khi reached = 0. */
+  passRate?: number | null;
+}
+
+export interface ApplicationFunnel {
+  jobId: number;
+  jobTitle: string;
+  totalApplications: number;
+  stages: ApplicationFunnelStage[];
+}

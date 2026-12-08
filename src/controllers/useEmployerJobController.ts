@@ -2,6 +2,8 @@ import { useCallback, useState } from 'react';
 import ProgramService from '../services/program.service';
 import {
   Application,
+  ApplicationDetail,
+  ApplicationFunnel,
   JobDetail,
   JobRequest,
   JobStatus,
@@ -23,6 +25,8 @@ export const useEmployerJobController = () => {
   const [myJobs, setMyJobs] = useState<PagedResponse<JobSummary> | null>(null);
   const [applications, setApplications] = useState<PagedResponse<Application> | null>(null);
   const [suggestions, setSuggestions] = useState<MatchSuggestion[]>([]);
+  const [funnel, setFunnel] = useState<ApplicationFunnel | null>(null);
+  const [applicationDetail, setApplicationDetail] = useState<ApplicationDetail | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
@@ -133,6 +137,40 @@ export const useEmployerJobController = () => {
     }
   }, []);
 
+  const withdrawJob = useCallback(async (id: number) => {
+    clearMessages();
+    try {
+      await ProgramService.withdrawJob(id);
+      setSuccessMsg('Đã rút tin về bản nháp');
+      return true;
+    } catch (e: any) {
+      setError(readApiErrorMessage(e, 'Không rút được tin khỏi hàng chờ duyệt'));
+      return false;
+    }
+  }, []);
+
+  const fetchFunnel = useCallback(async (jobId: number) => {
+    setError('');
+    try {
+      const res = await ProgramService.getJobFunnel(jobId);
+      setFunnel(res.data.data!);
+    } catch (e: any) {
+      setError(readApiErrorMessage(e, 'Không tải được phễu ứng tuyển'));
+    }
+  }, []);
+
+  const fetchApplicationDetail = useCallback(async (id: number) => {
+    setError('');
+    try {
+      const res = await ProgramService.getApplicationDetail(id);
+      setApplicationDetail(res.data.data!);
+      return res.data.data ?? null;
+    } catch (e: any) {
+      setError(readApiErrorMessage(e, 'Không tải được chi tiết đơn ứng tuyển'));
+      return null;
+    }
+  }, []);
+
   const deleteJob = useCallback(async (id: number) => {
     clearMessages();
     try {
@@ -181,10 +219,11 @@ export const useEmployerJobController = () => {
   }, []);
 
   return {
-    myJobs, applications, suggestions,
+    myJobs, applications, suggestions, funnel, applicationDetail,
     loading, error, successMsg,
     fetchMyJobs, createJob, updateJob, saveJob, fetchJobDetail, fetchReviewNotes, submitJob,
-    changeStatus, deleteJob, fetchApplications, fetchSuggestions, evaluate, clearMessages,
+    changeStatus, withdrawJob, deleteJob, fetchApplications, fetchSuggestions,
+    fetchFunnel, fetchApplicationDetail, evaluate, clearMessages,
   };
 };
 

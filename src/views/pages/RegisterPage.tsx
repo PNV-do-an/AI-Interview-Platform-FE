@@ -78,6 +78,7 @@ const RegisterPage: React.FC = () => {
   const [termsAccepted, setTermsAccepted] = useState(true);
   const [notice, setNotice] = useState('');
   const [googleClientId, setGoogleClientId] = useState('');
+  const [githubClientId, setGithubClientId] = useState('');
   const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [resendError, setResendError] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
@@ -96,6 +97,12 @@ const RegisterPage: React.FC = () => {
     AuthService.getGoogleClientId()
       .then((res) => {
         if (alive) setGoogleClientId(res.data.data || '');
+      })
+      .catch(() => {});
+
+    AuthService.getGithubClientId()
+      .then((res) => {
+        if (alive) setGithubClientId(res.data.data || '');
       })
       .catch(() => {});
     return () => {
@@ -136,6 +143,24 @@ const RegisterPage: React.FC = () => {
 
   const handleGoogleUnavailable = () => {
     setNotice('Đăng ký với Google hiện không khả dụng. Vui lòng tạo tài khoản bằng email.');
+  };
+
+  const handleGithubLogin = () => {
+    if (!githubClientId) {
+      setNotice('Đăng nhập với GitHub hiện chưa được cấu hình.');
+      return;
+    }
+    const state = `gh_${Math.random().toString(36).slice(2)}`;
+    sessionStorage.setItem('githubOauthState', state);
+    sessionStorage.setItem('githubRememberMe', 'true');
+    const redirectUri = `${window.location.origin}/login`;
+    const params = new URLSearchParams({
+      client_id: githubClientId,
+      redirect_uri: redirectUri,
+      scope: 'read:user user:email',
+      state,
+    });
+    window.location.href = `https://github.com/login/oauth/authorize?${params.toString()}`;
   };
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -346,6 +371,17 @@ const RegisterPage: React.FC = () => {
                   </button>
                 )}
               </div>
+
+              <button
+                type="button"
+                onClick={handleGithubLogin}
+                className="flex h-11 w-full items-center justify-center gap-2.5 rounded-xl border border-outline bg-card text-body-md font-semibold text-ink shadow-sm transition-colors hover:bg-surface-low"
+              >
+                <svg className="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" aria-hidden="true" fill="currentColor">
+                  <path d="M12 .297a12 12 0 0 0-3.794 23.387c.6.111.82-.261.82-.579 0-.285-.011-1.04-.017-2.042-3.338.726-4.042-1.61-4.042-1.61-.546-1.387-1.333-1.756-1.333-1.756-1.089-.745.083-.73.083-.73 1.205.084 1.839 1.237 1.839 1.237 1.07 1.834 2.807 1.304 3.492.997.108-.775.418-1.305.762-1.604-2.665-.304-5.467-1.334-5.467-5.931 0-1.311.469-2.381 1.236-3.221-.124-.303-.535-1.524.117-3.176 0 0 1.008-.322 3.301 1.23A11.5 11.5 0 0 1 12 6.844c1.02.005 2.047.138 3.006.404 2.291-1.552 3.297-1.23 3.297-1.23.653 1.653.242 2.874.118 3.176.77.84 1.235 1.91 1.235 3.221 0 4.609-2.807 5.624-5.479 5.921.43.372.823 1.102.823 2.222 0 1.604-.014 2.896-.014 3.289 0 .321.216.694.825.576A12 12 0 0 0 12 .297" />
+                </svg>
+                <span>Đăng ký / đăng nhập với GitHub</span>
+              </button>
 
               <div className="relative my-1 flex items-center justify-center">
                 <div className="h-px w-full bg-outline/50" />

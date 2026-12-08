@@ -50,6 +50,9 @@ import PaymentsPage from './views/pages/PaymentsPage';
 // import MentorPricingPage from './views/pages/MentorPricingPage';
 import WithdrawalsPage from './views/pages/WithdrawalsPage';
 import AdminPaymentMetricsPage from './views/pages/AdminPaymentMetricsPage';
+import AdminOrdersPage from './views/pages/AdminOrdersPage';
+import AdminWithdrawalsPage from './views/pages/AdminWithdrawalsPage';
+import AdminPositionsPage from './views/pages/AdminPositionsPage';
 import PackageManagementPage from './views/pages/PackageManagementPage';
 import EmployerReviewsPage from './views/pages/EmployerReviewsPage';
 import BugReportsPage from './views/pages/BugReportsPage';
@@ -194,6 +197,9 @@ const App: React.FC = () => {
               <Route element={<ProtectedRoute allowedRoles={['ROLE_ADMIN']} />}>
                 <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
                 <Route path="/admin/payment-metrics" element={<AdminPaymentMetricsPage />} />
+            <Route path="/admin/orders" element={<AdminOrdersPage />} />
+            <Route path="/admin/withdrawals" element={<AdminWithdrawalsPage />} />
+            <Route path="/admin/positions" element={<AdminPositionsPage />} />
                 <Route path="/admin/users" element={<AdminUserManagementPage />} />
                 <Route path="/admin/users/:id" element={<AdminUserDetailPage />} />
                 <Route path="/admin/categories" element={<AdminCategoryPage />} />

@@ -70,8 +70,9 @@ const StatCard: React.FC<{
 
 const MyJobsPage: React.FC = () => {
   const {
-    myJobs, applications, suggestions, loading, error, successMsg,
-    fetchMyJobs, changeStatus, deleteJob, fetchApplications, fetchSuggestions, fetchReviewNotes, evaluate,
+    myJobs, applications, suggestions, funnel, loading, error, successMsg,
+    fetchMyJobs, changeStatus, withdrawJob, deleteJob, fetchApplications, fetchSuggestions,
+    fetchFunnel, fetchReviewNotes, evaluate,
   } = useEmployerJobController();
 
   const [selectedJob, setSelectedJob] = useState<JobSummary | null>(null);
@@ -152,6 +153,17 @@ const MyJobsPage: React.FC = () => {
     setSelectedJob(job);
     setEvalApp(null);
     await fetchSuggestions(job.id);
+  };
+
+  const openFunnel = async (job: JobSummary) => {
+    setSelectedJob(job);
+    setEvalApp(null);
+    await fetchFunnel(job.id);
+  };
+
+  const runWithdraw = async (job: JobSummary) => {
+    const ok = await withdrawJob(job.id);
+    if (ok) await reload();
   };
 
   const submitEvaluate = async (status: string) => {
@@ -344,6 +356,14 @@ const MyJobsPage: React.FC = () => {
                           {job.status !== 'PENDING_APPROVAL' && (
                             <Link to={`/jobs/${job.id}/edit`} className={`${rowButtonClass} no-underline`}>Sá»­a</Link>
                           )}
+                          {job.status === 'PENDING_APPROVAL' && (
+                            <button type="button" className={rowButtonClass} onClick={() => void runWithdraw(job)}>
+                              Rút về nháp
+                            </button>
+                          )}
+                          <button type="button" className={rowButtonClass} onClick={() => void openFunnel(job)}>
+                            Phễu
+                          </button>
                           {inPipeline && (
                             <>
                               <button type="button" className={rowButtonClass} onClick={() => void openApplications(job)}>
@@ -457,6 +477,45 @@ const MyJobsPage: React.FC = () => {
                 )}
                 <button type="button" className={buttonClass('ghost')} onClick={() => setEvalApp(null)}>ÄÃ³ng</button>
               </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {selectedJob && funnel && funnel.jobId === selectedJob.id && (
+        <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="m-0 text-headline-md text-slate-900">Phễu ứng tuyển: {selectedJob.title}</h3>
+            <span className="text-body-sm text-slate-900-variant">
+              Tổng {funnel.totalApplications} đơn
+            </span>
+          </div>
+          {funnel.stages.length === 0 ? (
+            <p className="m-0 text-body-sm text-slate-900-variant">Chưa có dữ liệu phễu.</p>
+          ) : (
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+              {funnel.stages.map((stage) => (
+                <div key={stage.status} className="rounded-lg border border-slate-200 bg-white p-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <StatusBadge status={stage.status} label={APPLICATION_STATUS_LABELS[stage.status]} />
+                    <span className="text-headline-sm font-semibold text-slate-900">{stage.reached}</span>
+                  </div>
+                  <div className="mt-1 text-body-sm text-slate-900-variant">
+                    {stage.advanced != null ? `Chuyển tiếp: ${stage.advanced}` : 'Bước cuối'}
+                    {stage.passRate != null && (
+                      <span className="ml-2 font-semibold text-primary">
+                        {Math.round(stage.passRate * 100)}%
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
+                    <div
+                      className="h-full rounded-full bg-indigo-500"
+                      style={{ width: `${funnel.totalApplications ? Math.min(100, (stage.reached / funnel.totalApplications) * 100) : 0}%` }}
+                    />
+                  </div>
+                </div>
+              ))}
             </div>
           )}
         </div>

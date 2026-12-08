@@ -375,6 +375,29 @@ export interface CategoryGroupsResponse {
   groups: CategoryGroup[];
 }
 
+/** GET/POST/PUT /api/v1/admin/positions — danh mục vị trí cho gợi ý việc làm. */
+export interface AdminPosition {
+  id: number;
+  title: string;
+  slug: string;
+  level?: string | null;
+  description?: string | null;
+  jdText?: string | null;
+  active: boolean;
+  requiredSkills: string[];
+  createdAt: string;
+  updatedAt?: string | null;
+}
+
+export interface PositionRequest {
+  title: string;
+  level?: string;
+  description?: string;
+  jdText?: string;
+  /** Có danh sách thì BE dùng trực tiếp, bỏ trống thì AI trích xuất từ jdText. */
+  skills?: string[];
+}
+
 export const MODERATION_ACTION_LABELS: Record<ModerationAction, string> = {
   SUBMITTED: 'Gửi duyệt',
   RESUBMITTED: 'Gửi lại',

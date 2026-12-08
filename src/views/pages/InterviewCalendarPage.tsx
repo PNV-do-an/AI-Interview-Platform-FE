@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useSlotController } from '../../controllers/useSlotController';
 import { Slot } from '../../models/Program.model';
 import ConfirmDialog from '../components/ConfirmDialog';
@@ -55,7 +55,7 @@ const BADGE_TONE: Record<SlotState, 'neutral' | 'info' | 'danger'> = {
 };
 
 const InterviewCalendarPage: React.FC = () => {
-  const { mySlots, loading, error, successMsg, fetchMySlots, createSlot, cancelSlot } =
+  const { mySlots, loading, error, successMsg, fetchMySlots, createSlot, updateSlot, cancelSlot } =
     useSlotController();
 
   const [weekStart, setWeekStart] = useState<Date>(() => startOfWeek(new Date()));
@@ -66,6 +66,7 @@ const InterviewCalendarPage: React.FC = () => {
   const [formError, setFormError] = useState<string>('');
   const [saving, setSaving] = useState<boolean>(false);
   const [pendingCancel, setPendingCancel] = useState<Slot | null>(null);
+  const [editingSlot, setEditingSlot] = useState<Slot | null>(null);
 
   useEffect(() => {
     fetchMySlots();
@@ -113,17 +114,32 @@ const InterviewCalendarPage: React.FC = () => {
     }
     setSaving(true);
     // Backend nháº­n LocalDateTime (má»‘c tÆ°á»ng, khÃ´ng cÃ³ zone); toISOString() sáº½ lá»‡ch giá».
-    const ok = await createSlot({
+    const body = {
       startTime: `${formDate}T${formStart}:00`,
       endTime: `${formDate}T${formEnd}:00`,
       note: formNote.trim() || undefined,
-    });
+    };
+    const ok = editingSlot
+      ? await updateSlot(editingSlot.id, body)
+      : await createSlot(body);
     setSaving(false);
     if (ok) {
       setFormNote('');
+      setEditingSlot(null);
       setWeekStart(startOfWeek(startDate));
       await fetchMySlots();
     }
+  };
+
+  const beginEdit = (s: Slot) => {
+    const start = new Date(s.startTime);
+    const end = new Date(s.endTime);
+    setEditingSlot(s);
+    setFormDate(dayKey(start));
+    setFormStart(timeLabel(start));
+    setFormEnd(timeLabel(end));
+    setFormNote(s.note ?? '');
+    setFormError('');
   };
 
   const runCancel = async () => {
@@ -296,6 +312,15 @@ const InterviewCalendarPage: React.FC = () => {
                                   {st === 'open' && (
                                     <button
                                       type="button"
+                                      className="mt-0.5 mr-2 text-label-sm font-medium underline underline-offset-2 hover:text-slate-900"
+                                      onClick={() => beginEdit(s)}
+                                    >
+                                      Sửa khung giờ
+                                    </button>
+                                  )}
+                                  {st === 'open' && (
+                                    <button
+                                      type="button"
                                       className="mt-0.5 text-label-sm font-medium underline underline-offset-2 hover:text-slate-900"
                                       onClick={() => setPendingCancel(s)}
                                     >
@@ -393,8 +418,13 @@ const InterviewCalendarPage: React.FC = () => {
                 <span className="material-symbols-outlined text-[18px]">
                   {saving ? 'progress_activity' : 'add'}
                 </span>
-                {saving ? 'Äang thÃªm...' : 'ThÃªm khung giá»'}
+                {saving ? 'Đang lưu...' : editingSlot ? 'Lưu thay đổi' : 'Thêm khung giờ'}
               </button>
+              {editingSlot && (
+                <button type="button" onClick={() => setEditingSlot(null)} className={buttonClass("secondary", "w-full")}>
+                  Huỷ sửa
+                </button>
+              )}
             </form>
           </Card>
         </div>

@@ -23,6 +23,10 @@ const CvService = {
   getMyCv: () =>
     httpService.get<ApiResponse<CvParseResponse>>(CV),
 
+  /** POST /api/v1/cv/parse-text — dán nội dung CV dạng text, AI phân tích. */
+  parseCvText: (cvText: string, targetPositionId?: number) =>
+    httpService.post<ApiResponse<CvParseResponse>>(`${CV}/parse-text`, { cvText, targetPositionId }),
+
   updateTargetPosition: (position: string, level: string) =>
     httpService.put<ApiResponse<CvParseResponse>>(`${CV}/position`, { position, level }),
 
@@ -48,11 +52,22 @@ const CvService = {
   deleteGeneratedCv: (id: number) =>
     httpService.delete<ApiResponse<void>>(`${GENERATED}/${id}`),
 
+  /** POST /api/v1/generated-cvs/generate — AI tạo CV từ template. */
+  generateCv: (body: { templateId: string; cvId?: number; jobId?: number; title?: string }) =>
+    httpService.post<ApiResponse<GeneratedCv>>(`${GENERATED}/generate`, body),
+
+  /** PATCH /api/v1/generated-cvs/{id} — sửa nội dung CV đã tạo. */
+  updateGeneratedCvContent: (id: number, content: string) =>
+    httpService.patch<ApiResponse<GeneratedCv>>(`${GENERATED}/${id}`, { content }),
+
   generateLetter: (body: { jobId?: number; cvId?: number; title: string }) =>
     httpService.post<ApiResponse<CoverLetter>>(`${LETTERS}/generate`, body),
 
   getMyLetters: () =>
     httpService.get<ApiResponse<CoverLetter[]>>(`${LETTERS}/my`),
+
+  getLetter: (id: number) =>
+    httpService.get<ApiResponse<CoverLetter>>(`${LETTERS}/${id}`),
 
   updateLetter: (id: number, content: string) =>
     httpService.patch<ApiResponse<CoverLetter>>(`${LETTERS}/${id}`, { content }),
