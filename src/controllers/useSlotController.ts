@@ -49,6 +49,18 @@ export const useSlotController = () => {
     }
   }, []);
 
+  const updateSlot = useCallback(async (id: number, body: SlotRequest) => {
+    clearMessages();
+    try {
+      await ProgramService.updateSlot(id, body);
+      setSuccessMsg('Đã cập nhật khung giờ trống');
+      return true;
+    } catch (e: any) {
+      setError(e.response?.data?.message || 'Không cập nhật được khung giờ trống');
+      return false;
+    }
+  }, []);
+
   const cancelSlot = useCallback(async (id: number) => {
     clearMessages();
     try {
@@ -63,6 +75,6 @@ export const useSlotController = () => {
 
   return {
     mySlots, availableSlots, loading, error, successMsg,
-    fetchMySlots, fetchAvailableSlots, createSlot, cancelSlot, clearMessages,
+    fetchMySlots, fetchAvailableSlots, createSlot, updateSlot, cancelSlot, clearMessages,
   };
 };

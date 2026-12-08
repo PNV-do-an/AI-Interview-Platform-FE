@@ -73,6 +73,22 @@ export const useCvController = () => {
     }
   }, []);
 
+  const parseCvText = useCallback(async (cvText: string, targetPositionId?: number) => {
+    clearMessages();
+    setLoading(true);
+    try {
+      const res = await CvService.parseCvText(cvText, targetPositionId);
+      setCv(res.data.data ?? null);
+      setSuccessMsg(res.data.message || 'Phân tích CV thành công');
+      return res.data.data ?? null;
+    } catch (e: any) {
+      setError(e.response?.data?.message || 'Phân tích nội dung CV thất bại');
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
   const updateTargetPosition = useCallback(async (position: string, level: string) => {
     clearMessages();
     try {
@@ -111,6 +127,57 @@ export const useCvController = () => {
     }
   }, []);
 
+  /** Tải một CV builder đã lưu (GET /generated-cvs/{id}). */
+  const loadGeneratedCv = useCallback(async (id: number) => {
+    clearMessages();
+    try {
+      const res = await CvService.getGeneratedCv(id);
+      setCurrentGeneratedCv(res.data.data ?? null);
+      return res.data.data ?? null;
+    } catch (e: any) {
+      setError(e.response?.data?.message || 'Không tải được CV đã lưu');
+      return null;
+    }
+  }, []);
+
+  /** AI tạo CV từ template (POST /generated-cvs/generate). */
+  const generateCv = useCallback(async (body: { templateId: string; cvId?: number; jobId?: number; title?: string }) => {
+    clearMessages();
+    setLoading(true);
+    try {
+      const res = await CvService.generateCv(body);
+      const saved = res.data.data ?? null;
+      if (saved) {
+        setGeneratedCvs((currentList) => {
+          const rest = currentList.filter((item) => item.id !== saved.id);
+          return [saved, ...rest];
+        });
+      }
+      setCurrentGeneratedCv(saved);
+      setSuccessMsg(res.data.message || 'Đã tạo CV từ mẫu');
+      return saved;
+    } catch (e: any) {
+      setError(e.response?.data?.message || 'Tạo CV từ mẫu thất bại');
+      return null;
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  /** Sửa nội dung CV đã tạo (PATCH /generated-cvs/{id}). */
+  const updateGeneratedCvContent = useCallback(async (id: number, content: string) => {
+    clearMessages();
+    try {
+      const res = await CvService.updateGeneratedCvContent(id, content);
+      setCurrentGeneratedCv(res.data.data ?? null);
+      setSuccessMsg(res.data.message || 'Đã cập nhật nội dung CV');
+      return true;
+    } catch (e: any) {
+      setError(e.response?.data?.message || 'Cập nhật nội dung CV thất bại');
+      return false;
+    }
+  }, []);
+
   const deleteGeneratedCv = useCallback(async (id: number) => {
     clearMessages();
     try {
@@ -146,6 +213,19 @@ export const useCvController = () => {
     }
   }, []);
 
+  /** GET /cover-letters/{id} — mở một thư cụ thể. */
+  const fetchLetter = useCallback(async (id: number) => {
+    clearMessages();
+    try {
+      const res = await CvService.getLetter(id);
+      setCurrent(res.data.data!);
+      return res.data.data ?? null;
+    } catch (e: any) {
+      setError(e.response?.data?.message || 'Không tải được thư xin việc');
+      return null;
+    }
+  }, []);
+
   const updateLetter = useCallback(async (id: number, content: string) => {
     clearMessages();
     try {
@@ -174,8 +254,8 @@ export const useCvController = () => {
   return {
     cv, cvSkills, letters, current, templates, generatedCvs, currentGeneratedCv,
     loading, error, successMsg,
-    fetchMyCv, fetchMySkills, fetchTemplates, fetchGeneratedCvs, uploadCv, updateTargetPosition,
-    saveGeneratedCv, deleteGeneratedCv, setCurrentGeneratedCv,
-    generateLetter, fetchMyLetters, updateLetter, deleteLetter, clearMessages,
+    fetchMyCv, fetchMySkills, fetchTemplates, fetchGeneratedCvs, uploadCv, parseCvText, updateTargetPosition,
+    saveGeneratedCv, loadGeneratedCv, generateCv, updateGeneratedCvContent, deleteGeneratedCv, setCurrentGeneratedCv,
+    generateLetter, fetchMyLetters, fetchLetter, updateLetter, deleteLetter, clearMessages,
   };
 };

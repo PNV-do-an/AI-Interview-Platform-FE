@@ -15,11 +15,15 @@ const toLocalInput = (d: Date) => {
 };
 
 const MySlotsPage: React.FC = () => {
-  const { mySlots, loading, error, successMsg, fetchMySlots, createSlot, cancelSlot } = useSlotController();
+  const { mySlots, loading, error, successMsg, fetchMySlots, createSlot, updateSlot, cancelSlot } = useSlotController();
   const [start, setStart] = useState(toLocalInput(new Date()));
   const [end, setEnd] = useState(toLocalInput(new Date(Date.now() + 3600_000)));
   const [note, setNote] = useState('');
   const [pendingCancel, setPendingCancel] = useState<number | null>(null);
+  const [editingId, setEditingId] = useState<number | null>(null);
+  const [editStart, setEditStart] = useState('');
+  const [editEnd, setEditEnd] = useState('');
+  const [editNote, setEditNote] = useState('');
 
   useEffect(() => { fetchMySlots(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -35,6 +39,28 @@ const MySlotsPage: React.FC = () => {
     const ok = await createSlot({ startTime: withSeconds(start), endTime: withSeconds(end), note: note || undefined });
     if (ok) {
       setNote('');
+      await fetchMySlots();
+    }
+  };
+
+  const beginEdit = (slotId: number, startTime: string, endTime: string, slotNote?: string) => {
+    setEditingId(slotId);
+    setEditStart(startTime.slice(0, 16));
+    setEditEnd(endTime.slice(0, 16));
+    setEditNote(slotNote ?? '');
+  };
+
+  const saveEdit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (editingId == null) return;
+    const withSeconds = (v: string) => (v.length === 16 ? `${v}:00` : v);
+    const ok = await updateSlot(editingId, {
+      startTime: withSeconds(editStart),
+      endTime: withSeconds(editEnd),
+      note: editNote || undefined,
+    });
+    if (ok) {
+      setEditingId(null);
       await fetchMySlots();
     }
   };
@@ -134,34 +160,93 @@ const MySlotsPage: React.FC = () => {
 
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
         {mySlots.map((slot) => (
-          <div
-            key={slot.id}
-            className="flex min-h-[60px] flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm transition-colors hover:border-indigo-300"
-          >
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-              <span className="material-symbols-outlined text-[20px]">schedule</span>
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="m-0 truncate text-sm font-semibold text-slate-900">
-                {new Date(slot.startTime).toLocaleString('vi-VN')} — {new Date(slot.endTime).toLocaleTimeString('vi-VN')}
-              </p>
-              {slot.note && <p className="m-0 mt-0.5 truncate text-xs text-slate-500">{slot.note}</p>}
+          editingId === slot.id ? (
+            <form
+              key={slot.id}
+              onSubmit={saveEdit}
+              className="flex flex-col gap-3 rounded-2xl border border-indigo-300 bg-white px-4 py-3 shadow-sm lg:col-span-2"
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Bắt đầu</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={editStart}
+                    onChange={(e) => setEditStart(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Kết thúc</label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={editEnd}
+                    onChange={(e) => setEditEnd(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1.5 block text-sm font-semibold text-slate-900">Ghi chú</label>
+                  <input
+                    value={editNote}
+                    onChange={(e) => setEditNote(e.target.value)}
+                    placeholder="Ghi chú (tuỳ chọn)"
+                    className="h-10 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-900 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <button type="submit" className={`${BTN_PRIMARY} h-9 px-3 py-1.5 text-xs`}>Lưu thay đổi</button>
+                <button
+                  type="button"
+                  onClick={() => setEditingId(null)}
+                  className={`${BTN_SECONDARY} h-9 px-3 py-1.5 text-xs`}
+                >
+                  Hủy
+                </button>
+              </div>
+            </form>
+          ) : (
+            <div
+              key={slot.id}
+              className="flex min-h-[60px] flex-wrap items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3 shadow-sm transition-colors hover:border-indigo-300"
+            >
+              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
+                <span className="material-symbols-outlined text-[20px]">schedule</span>
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="m-0 truncate text-sm font-semibold text-slate-900">
+                  {new Date(slot.startTime).toLocaleString('vi-VN')} — {new Date(slot.endTime).toLocaleTimeString('vi-VN')}
+                </p>
+                {slot.note && <p className="m-0 mt-0.5 truncate text-xs text-slate-500">{slot.note}</p>}
+              </div>
+              <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
+                slot.booked ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+              }`}>
+                {slot.booked ? `Đã đặt bởi ${slot.bookedByName}` : 'Còn trống'}
+              </span>
+              {!slot.booked && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => beginEdit(slot.id, slot.startTime, slot.endTime, slot.note)}
+                    className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-indigo-600 transition-colors hover:bg-indigo-50"
+                  >
+                    Sửa
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPendingCancel(slot.id)}
+                    className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100"
+                  >
+                    Huỷ
+                  </button>
+                </>
+              )}
             </div>
-            <span className={`inline-flex items-center rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
-              slot.booked ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'
-            }`}>
-              {slot.booked ? `Đã đặt bởi ${slot.bookedByName}` : 'Còn trống'}
-            </span>
-            {!slot.booked && (
-              <button
-                type="button"
-                onClick={() => setPendingCancel(slot.id)}
-                className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100"
-              >
-                Huỷ
-              </button>
-            )}
-          </div>
+          )
         ))}
       </div>
 

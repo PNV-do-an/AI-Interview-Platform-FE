@@ -49,6 +49,30 @@ export const useCandidateController = () => {
     }
   }, []);
 
+  const unscheduleApplication = useCallback(async (id: number) => {
+    clearMessages();
+    try {
+      await ProgramService.unscheduleApplication(id);
+      setSuccessMsg('Đã huỷ lịch phỏng vấn');
+      return true;
+    } catch (e: any) {
+      setError(e.response?.data?.message || 'Không huỷ được lịch phỏng vấn');
+      return false;
+    }
+  }, []);
+
+  const rescheduleApplication = useCallback(async (id: number, slotId: number) => {
+    clearMessages();
+    try {
+      await ProgramService.rescheduleApplication(id, slotId);
+      setSuccessMsg('Đã dời lịch phỏng vấn');
+      return true;
+    } catch (e: any) {
+      setError(e.response?.data?.message || 'Không dời được lịch phỏng vấn');
+      return false;
+    }
+  }, []);
+
   const fetchProfile = useCallback(async () => {
     setLoading(true);
     try {
@@ -76,7 +100,7 @@ export const useCandidateController = () => {
 
   return {
     applications, profile, loading, error, successMsg,
-    fetchMyApplications, cancelApplication, bookSlot,
+    fetchMyApplications, cancelApplication, bookSlot, unscheduleApplication, rescheduleApplication,
     fetchProfile, updateProfile, clearMessages,
   };
 };

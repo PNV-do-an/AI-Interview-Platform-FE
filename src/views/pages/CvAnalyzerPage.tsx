@@ -50,12 +50,15 @@ const CvAnalyzerPage = () => {
   const { user } = useAuth();
   const {
     cv, cvSkills, loading, error, successMsg,
-    fetchMyCv, fetchMySkills, uploadCv, updateTargetPosition, clearMessages,
+    fetchMyCv, fetchMySkills, uploadCv, parseCvText, updateTargetPosition, clearMessages,
   } = useCvController();
 
   const [file, setFile] = useState<File | null>(null);
   const [fileMsg, setFileMsg] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
+
+  const [cvText, setCvText] = useState('');
+  const [textMsg, setTextMsg] = useState('');
 
   const [position, setPosition] = useState('');
   const [level, setLevel] = useState('INTERMEDIATE');
@@ -118,6 +121,18 @@ const CvAnalyzerPage = () => {
     if (result) await refreshSkills();
   };
 
+  const handleParseText = async () => {
+    const text = cvText.trim();
+    if (!text) {
+      setTextMsg('Vui lòng dán nội dung CV trước khi phân tích.');
+      return;
+    }
+    setTextMsg('');
+    clearMessages();
+    const result = await parseCvText(text);
+    if (result) await refreshSkills();
+  };
+
   const handleSavePosition = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!position.trim() || savingPosition) return;
@@ -164,43 +179,68 @@ const CvAnalyzerPage = () => {
       )}
 
       <div className="grid grid-cols-1 items-start gap-gutter lg:grid-cols-2">
-        {/* Nhập CV: tải file */}
-        <section className={`${CARD} flex flex-col gap-space-lg p-space-lg`}>
-          <SectionHead icon="upload_file" iconClass="bg-primary/10 text-primary" title="Tải file CV lên" />
-          <div className="flex flex-col gap-space-sm">
-            <input
-              ref={fileInput}
-              type="file"
-              accept=".pdf,.txt,application/pdf,text/plain"
-              className="hidden"
-              onChange={onPickFile}
-            />
-            <div className="flex flex-wrap items-center gap-space-sm">
+        {/* Nhập CV: tải file / dán text */}
+        <div className="flex flex-col gap-space-lg">
+          <section className={`${CARD} flex flex-col gap-space-lg p-space-lg`}>
+            <SectionHead icon="upload_file" iconClass="bg-primary/10 text-primary" title="Tải file CV lên" />
+            <div className="flex flex-col gap-space-sm">
+              <input
+                ref={fileInput}
+                type="file"
+                accept=".pdf,.txt,application/pdf,text/plain"
+                className="hidden"
+                onChange={onPickFile}
+              />
+              <div className="flex flex-wrap items-center gap-space-sm">
+                <button
+                  type="button"
+                  onClick={() => fileInput.current?.click()}
+                  className={adminButton('ghost', 'h-10')}
+                >
+                  <span className={`${ICON} text-[18px] text-primary`}>attach_file</span>
+                  Chọn file
+                </button>
+                <span className={`min-w-0 flex-1 truncate text-ds-body-md ${file ? 'text-slate-900' : 'text-slate-400'}`}>
+                  {file ? file.name : 'Chưa chọn file nào'}
+                </span>
+              </div>
+              <span className={note}>File PDF có lớp chữ hoặc .txt, tối đa 10MB.</span>
+              {fileMsg && <span className="text-ds-body-sm text-error">{fileMsg}</span>}
               <button
                 type="button"
-                onClick={() => fileInput.current?.click()}
-                className={adminButton('ghost', 'h-10')}
+                className={adminButton('primary', 'h-10 self-start')}
+                disabled={!file || loading}
+                onClick={handleUpload}
               >
-                <span className={`${ICON} text-[18px] text-primary`}>attach_file</span>
-                Chọn file
+                <span className={`${ICON} text-[18px]`}>{loading ? 'progress_activity' : 'document_scanner'}</span>
+                {loading ? 'Đang phân tích...' : 'Phân tích file'}
               </button>
-              <span className={`min-w-0 flex-1 truncate text-ds-body-md ${file ? 'text-slate-900' : 'text-slate-400'}`}>
-                {file ? file.name : 'Chưa chọn file nào'}
-              </span>
             </div>
-            <span className={note}>File PDF có lớp chữ hoặc .txt, tối đa 10MB.</span>
-            {fileMsg && <span className="text-ds-body-sm text-error">{fileMsg}</span>}
-            <button
-              type="button"
-              className={adminButton('primary', 'h-10 self-start')}
-              disabled={!file || loading}
-              onClick={handleUpload}
-            >
-              <span className={`${ICON} text-[18px]`}>{loading ? 'progress_activity' : 'document_scanner'}</span>
-              {loading ? 'Đang phân tích...' : 'Phân tích file'}
-            </button>
-          </div>
-        </section>
+          </section>
+
+          <section className={`${CARD} flex flex-col gap-space-lg p-space-lg`}>
+            <SectionHead icon="content_paste" iconClass="bg-primary/10 text-primary" title="Dán nội dung CV" />
+            <div className="flex flex-col gap-space-sm">
+              <textarea
+                className={`${adminInputClass} min-h-[180px] resize-y py-2`}
+                value={cvText}
+                onChange={(e) => setCvText(e.target.value)}
+                placeholder="Dán nội dung CV (văn bản thuần) vào đây để AI phân tích..."
+              />
+              <span className={note}>Dùng khi bạn không có file PDF hoặc muốn phân tích nhanh một đoạn CV.</span>
+              {textMsg && <span className="text-ds-body-sm text-error">{textMsg}</span>}
+              <button
+                type="button"
+                className={adminButton('primary', 'h-10 self-start')}
+                disabled={!cvText.trim() || loading}
+                onClick={handleParseText}
+              >
+                <span className={`${ICON} text-[18px]`}>{loading ? 'progress_activity' : 'text_snippet'}</span>
+                {loading ? 'Đang phân tích...' : 'Phân tích văn bản'}
+              </button>
+            </div>
+          </section>
+        </div>
 
         {/* Kết quả phân tích */}
         {hasCv ? (

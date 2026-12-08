@@ -71,6 +71,7 @@ const CvBuilderPage: React.FC = () => {
   const {
     templates, generatedCvs, currentGeneratedCv, loading, error, successMsg,
     fetchTemplates, fetchGeneratedCvs, saveGeneratedCv, deleteGeneratedCv,
+    loadGeneratedCv, generateCv, updateGeneratedCvContent,
     setCurrentGeneratedCv, clearMessages,
   } = useCvController();
   // Endpoint lưu CV chỉ dành cho ROLE_USER; employer/admin vẫn dùng builder + in PDF.
@@ -90,6 +91,9 @@ const CvBuilderPage: React.FC = () => {
   const [step, setStep] = useState<'template' | 'builder'>('template');
   const [authNotice, setAuthNotice] = useState(false);
   const [localError, setLocalError] = useState('');
+  const [aiContent, setAiContent] = useState('');
+  const [aiCvId, setAiCvId] = useState<number | null>(null);
+  const [aiBusy, setAiBusy] = useState(false);
 
   // Khôi phục bản nháp từ localStorage khi tải trang.
   useEffect(() => {
@@ -209,15 +213,54 @@ const CvBuilderPage: React.FC = () => {
     setEducation([]);
     setTemplateId('classic');
     setCurrentGeneratedCv(null);
+    setAiContent('');
+    setAiCvId(null);
     setAuthNotice(false);
     setLocalError('');
     clearMessages();
     try { window.localStorage.removeItem(CV_STORAGE_KEY); } catch { /* ignore */ }
   };
 
+  const handleGenerateAi = async () => {
+    setLocalError('');
+    clearMessages();
+    if (!canSave) {
+      if (!isAuthenticated) setAuthNotice(true);
+      else setLocalError('Chỉ tài khoản ứng viên mới có thể tạo CV bằng AI. Vui lòng đăng nhập bằng tài khoản ứng viên.');
+      return;
+    }
+    setAuthNotice(false);
+    setAiBusy(true);
+    const created = await generateCv({
+      templateId: effectiveTemplateId,
+      title: name.trim() ? `CV - ${name.trim()}` : undefined,
+    });
+    setAiBusy(false);
+    if (created) {
+      setCurrentGeneratedCv(created);
+      setAiContent(created.content ?? '');
+      setAiCvId(created.id);
+      setTemplateId(created.templateId);
+      setStep('builder');
+      await fetchGeneratedCvs();
+    }
+  };
+
+  const handleSaveAiContent = async () => {
+    if (!aiCvId) return;
+    setLocalError('');
+    clearMessages();
+    const ok = await updateGeneratedCvContent(aiCvId, aiContent);
+    if (ok) await fetchGeneratedCvs();
+  };
+
   const handleSave = async () => {
     setLocalError('');
     clearMessages();
+    if (aiCvId) {
+      await handleSaveAiContent();
+      return;
+    }
     if (!canSave) {
       if (!isAuthenticated) setAuthNotice(true);
       else setLocalError('Chỉ tài khoản ứng viên mới có thể lưu CV. Bạn vẫn có thể dùng trình tạo và in CV.');
@@ -232,17 +275,26 @@ const CvBuilderPage: React.FC = () => {
     await saveGeneratedCv(payload, currentGeneratedCv?.id);
   };
 
-  const openSavedCv = (saved: GeneratedCv) => {
+  const openSavedCv = async (saved: GeneratedCv) => {
     clearMessages();
     setAuthNotice(false);
-    if (!saved.data) {
-      setLocalError('CV này được tạo bằng AI, không có dữ liệu form để mở trong trình tạo CV.');
+    setLocalError('');
+    if (saved.data) {
+      setCurrentGeneratedCv(saved);
+      setTemplateId(saved.templateId);
+      applyData(saved.data);
+      setAiContent('');
+      setAiCvId(null);
+      setStep('builder');
       return;
     }
-    setLocalError('');
-    setCurrentGeneratedCv(saved);
-    setTemplateId(saved.templateId);
-    applyData(saved.data);
+    // CV tạo bằng AI: tải chi tiết và mở trình sửa nội dung.
+    const detail = await loadGeneratedCv(saved.id);
+    const target = detail ?? saved;
+    setCurrentGeneratedCv(target);
+    setTemplateId(target.templateId);
+    setAiContent(target.content ?? '');
+    setAiCvId(target.id);
     setStep('builder');
   };
 
@@ -357,10 +409,8 @@ const CvBuilderPage: React.FC = () => {
                   <div className="flex shrink-0 items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => openSavedCv(saved)}
-                      disabled={!saved.data}
-                      title={!saved.data ? 'CV tạo bằng AI không có dữ liệu form để mở' : undefined}
-                      className={adminButton('soft', 'h-9 disabled:opacity-40')}
+                      onClick={() => { void openSavedCv(saved); }}
+                      className={adminButton('soft', 'h-9')}
                     >
                       <span className={`${ICON} text-[18px]`} aria-hidden="true">edit</span>Mở
                     </button>
@@ -378,8 +428,11 @@ const CvBuilderPage: React.FC = () => {
           )}
         </section>
 
-        <div className="rounded-xl border border-[#604273]/15 bg-[#e9dff0]/55 p-4 text-xs leading-5 text-[#514957]">
-          <span className="font-bold text-[#604273]">Mẹo:</span> Bạn có thể thay đổi mẫu CV bất kỳ lúc nào trong quá trình tạo. Bản nháp được tự động lưu trên trình duyệt; đăng nhập để lưu CV vào tài khoản.
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#604273]/15 bg-[#e9dff0]/55 p-4 text-xs leading-5 text-[#514957]">
+          <p className="m-0"><span className="font-bold text-[#604273]">Mẹo:</span> Bạn có thể thay đổi mẫu CV bất kỳ lúc nào trong quá trình tạo. Đăng nhập để lưu CV hoặc tạo CV bằng AI từ mẫu đã chọn.</p>
+          <button type="button" onClick={() => { void handleGenerateAi(); }} disabled={loading || aiBusy} className={adminButton('primary', 'h-9 disabled:opacity-50')}>
+            <span className={`${ICON} text-[16px]`} aria-hidden="true">auto_awesome</span>{aiBusy ? 'Đang tạo...' : 'Tạo CV bằng AI'}
+          </button>
         </div>
       </div>
     );
@@ -401,6 +454,9 @@ const CvBuilderPage: React.FC = () => {
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" onClick={() => setStep('template')} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#d9d0c3] bg-[#fffdf7] px-3 text-xs font-bold text-[#514957] transition hover:bg-[#e9dff0]">
               <span className={`${ICON} text-base`} aria-hidden="true">palette</span>Đổi mẫu
+            </button>
+            <button type="button" onClick={() => { void handleGenerateAi(); }} disabled={loading || aiBusy} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#604273]/20 bg-[#e9dff0]/60 px-3 text-xs font-bold text-[#604273] transition hover:bg-[#e9dff0] disabled:opacity-50">
+              <span className={`${ICON} text-base`} aria-hidden="true">auto_awesome</span>{aiBusy ? 'Đang tạo...' : 'Tạo bằng AI'}
             </button>
             <button type="button" onClick={resetCv} className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-[#ad493b]/20 bg-[#f9d9d0]/40 px-3 text-xs font-bold text-[#ad493b] transition hover:bg-[#f9d9d0]">
               <span className={`${ICON} text-base`} aria-hidden="true">delete</span>Xóa CV
@@ -437,6 +493,25 @@ const CvBuilderPage: React.FC = () => {
 
       <div className="cv-builder-layout grid items-start gap-6 xl:grid-cols-[minmax(0,0.9fr)_minmax(500px,1.1fr)]">
         <div className="cv-builder-form flex min-w-0 flex-col gap-4">
+          {aiCvId && (
+            <section className={`${CARD} flex flex-col gap-4 border border-[#604273]/20 p-5 sm:p-6`}>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h2 className="m-0 text-sm font-bold text-[#28212e]">Nội dung CV (AI tạo)</h2>
+                  <p className="m-0 mt-1 text-xs leading-5 text-[#6f6675]">CV này được AI tạo từ mẫu. Bạn có thể chỉnh nội dung và lưu lại.</p>
+                </div>
+                <button type="button" onClick={() => { void handleSaveAiContent(); }} disabled={loading} className={adminButton('primary', 'h-9 disabled:opacity-50')}>
+                  <span className={`${ICON} text-[16px]`} aria-hidden="true">save</span>{loading ? 'Đang lưu...' : 'Lưu nội dung'}
+                </button>
+              </div>
+              <textarea
+                className={`${adminInputClass} min-h-[360px] resize-y bg-[#fffdf7] font-mono text-xs leading-6`}
+                value={aiContent}
+                onChange={(e) => setAiContent(e.target.value)}
+                placeholder="Nội dung CV do AI tạo sẽ hiển thị ở đây..."
+              />
+            </section>
+          )}
           <section className={`${CARD} flex flex-col gap-5 border border-[#28212e]/10 p-5 sm:p-6`}>
             <SectionTitle number="01" title="Thông tin liên hệ" description="Giúp nhà tuyển dụng biết cách kết nối với bạn." />
             <div className="grid gap-4 sm:grid-cols-2">
@@ -540,6 +615,9 @@ const CvBuilderPage: React.FC = () => {
             </div>
 
             <article className={`cv-builder-preview-sheet mx-auto min-h-[700px] max-w-[760px] bg-[#fffdf7] p-6 sm:p-9 lg:p-10 cv-template-${layoutKey}`} aria-label="Bản xem trước CV được cập nhật theo nội dung biểu mẫu">
+              {aiCvId ? (
+                <div className="whitespace-pre-wrap text-xs leading-6 text-[#514957]">{aiContent || 'Nội dung CV do AI tạo sẽ hiển thị ở đây.'}</div>
+              ) : (<>
               <header className="border-b-2 border-[#604273] pb-5">
                 <p className="m-0 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#ee795f]">Career profile / Vietnam</p>
                 <h1 className="mt-3 break-words text-3xl font-bold leading-tight tracking-[-0.045em] text-[#28212e] sm:text-4xl">{name.trim() || 'Tên của bạn'}</h1>
@@ -611,6 +689,7 @@ const CvBuilderPage: React.FC = () => {
                   Điền thông tin ở bên trái để bắt đầu dựng CV của bạn.
                 </div>
               )}
+              </>)}
               <footer className="mt-8 border-t border-[#d9d0c3] pt-3 font-mono text-[8px] uppercase tracking-[0.14em] text-[#9a919f]">AI Interview · Career Lab</footer>
             </article>
           </section>

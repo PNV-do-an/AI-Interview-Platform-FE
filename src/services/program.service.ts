@@ -3,6 +3,8 @@ import { ApiResponse } from '../models/Api.model';
 import { PagedResponse } from '../models/User.model';
 import {
   Application,
+  ApplicationDetail,
+  ApplicationFunnel,
   CandidateProfile,
   JobDetail,
   JobRequest,
@@ -38,6 +40,10 @@ const ProgramService = {
 
   submitJobForReview: (id: number) =>
     httpService.patch<ApiResponse<JobDetail>>(`${JOBS}/${id}/submit`),
+
+  /** Owner rút tin đang chờ duyệt về bản nháp. */
+  withdrawJob: (id: number) =>
+    httpService.patch<ApiResponse<JobDetail>>(`${JOBS}/${id}/withdraw`),
 
   changeJobStatus: (id: number, status: JobStatus) =>
     httpService.patch<ApiResponse<JobDetail>>(`${JOBS}/${id}/status`, null, { params: { status } }),
@@ -77,8 +83,28 @@ const ProgramService = {
   bookSlot: (slotId: number, applicationId: number) =>
     httpService.post<ApiResponse<Application>>(`${APPLICATIONS}/book-slot`, { slotId, applicationId }),
 
+  /** Huỷ riêng buổi đã đặt; đơn quay về vòng chờ xếp lịch. */
+  unscheduleApplication: (id: number) =>
+    httpService.patch<ApiResponse<Application>>(`${APPLICATIONS}/${id}/unschedule`, {}),
+
+  /** Dời buổi phỏng vấn sang khung giờ trống khác. */
+  rescheduleApplication: (id: number, slotId: number) =>
+    httpService.patch<ApiResponse<Application>>(`${APPLICATIONS}/${id}/reschedule`, { slotId }),
+
   getJobApplications: (jobId: number, params: { page?: number; size?: number }) =>
     httpService.get<ApiResponse<PagedResponse<Application>>>(`${APPLICATIONS}/jobs/${jobId}`, { params }),
+
+  /** ADMIN/STAFF: toàn bộ đơn ứng tuyển. */
+  getAdminApplications: (params: { page?: number; size?: number }) =>
+    httpService.get<ApiResponse<PagedResponse<Application>>>(`${APPLICATIONS}/admin`, { params }),
+
+  /** Chi tiết đơn + timeline; ghi chú nội bộ chỉ hiện với phía tuyển dụng. */
+  getApplicationDetail: (id: number) =>
+    httpService.get<ApiResponse<ApplicationDetail>>(`${APPLICATIONS}/${id}`),
+
+  /** Phễu ứng tuyển theo vòng cho một tin tuyển dụng. */
+  getJobFunnel: (jobId: number) =>
+    httpService.get<ApiResponse<ApplicationFunnel>>(`${APPLICATIONS}/jobs/${jobId}/funnel`),
 
   evaluateApplication: (id: number, body: { status: string; score?: number; feedback?: string }) =>
     httpService.patch<ApiResponse<Application>>(`${APPLICATIONS}/${id}/evaluate`, body),

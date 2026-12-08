@@ -12,6 +12,7 @@ import {
   StatusChip,
 } from '../components/candidateKit';
 import { adminButton, EmptyBlock, ErrorBlock, LoadingBlock, Pill } from '../components/adminKit';
+import ConfirmDialog from '../components/ConfirmDialog';
 
 /**
  * Lịch phỏng vấn (ứng viên) — mockup `t_l_ch_ph_ng_v_n_ai_interview_platform` (2026-10-26).
@@ -53,6 +54,9 @@ const MyInterviewsPage: React.FC = () => {
   const [weekOffset, setWeekOffset] = useState(0);
   const [bookingAppId, setBookingAppId] = useState<number | null>(null);
   const [selectedSlotId, setSelectedSlotId] = useState<number | null>(null);
+  const [rescheduleApp, setRescheduleApp] = useState<Application | null>(null);
+  const [rescheduleSlotId, setRescheduleSlotId] = useState<number | null>(null);
+  const [pendingUnschedule, setPendingUnschedule] = useState<Application | null>(null);
 
   useEffect(() => {
     candidate.fetchMyApplications(0);
@@ -121,6 +125,37 @@ const MyInterviewsPage: React.FC = () => {
       slots.fetchAvailableSlots(bookingApp.employerId);
     }
   };
+
+  const openReschedule = async (app: Application) => {
+    setRescheduleApp(app);
+    setRescheduleSlotId(null);
+    await slots.fetchAvailableSlots(app.employerId);
+  };
+
+  const confirmReschedule = async () => {
+    if (!rescheduleApp || rescheduleSlotId == null) return;
+    const ok = await candidate.rescheduleApplication(rescheduleApp.id, rescheduleSlotId);
+    if (ok) {
+      setRescheduleApp(null);
+      setRescheduleSlotId(null);
+      candidate.fetchMyApplications(0);
+    }
+  };
+
+  const runUnschedule = async () => {
+    if (!pendingUnschedule) return;
+    const id = pendingUnschedule.id;
+    setPendingUnschedule(null);
+    const ok = await candidate.unscheduleApplication(id);
+    if (ok) candidate.fetchMyApplications(0);
+  };
+
+  const openSlotsForReschedule = useMemo(() => {
+    if (!rescheduleApp) return [];
+    return slots.availableSlots
+      .filter((s) => !s.booked && !s.cancelled)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime));
+  }, [rescheduleApp, slots.availableSlots]);
 
   const error = candidate.error || slots.error;
   const success = candidate.successMsg || slots.successMsg;
@@ -338,10 +373,81 @@ const MyInterviewsPage: React.FC = () => {
                         <Link to={`/jobs/${app.jobId}`} className="text-ds-label-md font-semibold text-primary hover:underline no-underline">
                           Xem tin
                         </Link>
+                        {upcoming && !app.slot!.cancelled && (
+                          <>
+                            <button
+                              type="button"
+                              onClick={() => void openReschedule(app)}
+                              className="text-ds-label-md font-semibold text-slate-700 underline decoration-dotted underline-offset-2 hover:text-primary"
+                            >
+                              Đổi lịch
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setPendingUnschedule(app)}
+                              className="text-ds-label-md font-semibold text-red-600 underline decoration-dotted underline-offset-2 hover:text-red-700"
+                            >
+                              Huỷ lịch
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
                   );
                 })}
+              </div>
+            )}
+
+            {rescheduleApp && (
+              <div className={`${SOFT} flex flex-col gap-space-sm p-space-md`}>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="m-0 text-ds-label-lg font-bold text-slate-900">
+                    Đổi lịch cho: {rescheduleApp.jobTitle}
+                  </h3>
+                  <button
+                    type="button"
+                    onClick={() => { setRescheduleApp(null); setRescheduleSlotId(null); }}
+                    className="text-ds-label-md text-slate-600 hover:text-slate-900"
+                  >
+                    Đóng
+                  </button>
+                </div>
+                <p className="m-0 text-ds-body-sm text-slate-600">
+                  Chọn một khung giờ trống khác của {rescheduleApp.companyName}.
+                </p>
+                {slots.loading ? (
+                  <LoadingBlock label="Đang tải khung giờ..." />
+                ) : openSlotsForReschedule.length === 0 ? (
+                  <p className="m-0 text-ds-body-sm text-slate-600">Nhà tuyển dụng chưa có khung giờ trống khác.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {openSlotsForReschedule.map((s) => (
+                      <button
+                        key={s.id}
+                        type="button"
+                        onClick={() => setRescheduleSlotId(s.id)}
+                        className={`rounded-lg px-3 py-2 text-ds-label-sm transition-all ${
+                          rescheduleSlotId === s.id
+                            ? 'bg-indigo-600 font-bold text-on-primary'
+                            : 'border border-slate-200 bg-white text-slate-900 hover:border-primary'
+                        }`}
+                      >
+                        {parseServerTimestamp(s.startTime)
+                          ? `${fmtDay.format(parseServerTimestamp(s.startTime)!)} · ${slotRange(s)}`
+                          : slotRange(s)}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <button
+                  type="button"
+                  disabled={rescheduleSlotId == null}
+                  onClick={() => void confirmReschedule()}
+                  className={adminButton('primary', 'self-start disabled:opacity-50 disabled:cursor-not-allowed')}
+                >
+                  <span className={`${ICON} text-[18px]`}>event_repeat</span>
+                  Lưu lịch mới
+                </button>
               </div>
             )}
           </section>
@@ -466,6 +572,19 @@ const MyInterviewsPage: React.FC = () => {
           </section>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={pendingUnschedule !== null}
+        title="Huỷ lịch phỏng vấn này?"
+        message={pendingUnschedule
+          ? `Buổi phỏng vấn cho "${pendingUnschedule.jobTitle}" sẽ bị huỷ và đơn quay về trạng thái chờ xếp lịch.`
+          : ''}
+        confirmLabel="Huỷ lịch"
+        cancelLabel="Giữ lịch"
+        danger
+        onConfirm={() => void runUnschedule()}
+        onCancel={() => setPendingUnschedule(null)}
+      />
     </div>
   );
 };
