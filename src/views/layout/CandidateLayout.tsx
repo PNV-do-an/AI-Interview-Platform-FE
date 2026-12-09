@@ -7,17 +7,18 @@ import PortalShell, { PortalNavItem } from './PortalShell';
  * không còn sidebar kiểu admin. Các trang con tự render nội dung trong max-w-7xl.
  */
 
-const NAV_ITEMS: PortalNavItem[] = [
+export const CANDIDATE_NAV_ITEMS: PortalNavItem[] = [
   { to: '/dashboard', label: 'Tổng quan', end: true },
   { to: '/jobs', label: 'Tìm việc làm' },
   { to: '/my-applications', label: 'Đơn ứng tuyển' },
   { to: '/my-interviews', label: 'Lịch phỏng vấn' },
   { to: '/mock-interviews', label: 'Luyện AI' },
+  { to: '/study', label: 'Ôn tập' },
   { to: '/cv-builder', label: 'Tạo CV' },
   { to: '/payments', label: 'Thanh toán' },
 ];
 
-const QUICK_LINKS = [
+export const CANDIDATE_QUICK_LINKS = [
   { label: 'Tạo CV', to: '/cv-builder' },
   { label: 'Hồ sơ & CV', to: '/my-profile' },
   { label: 'Gói dịch vụ & nâng cấp', to: '/packages' },
@@ -27,7 +28,7 @@ const QUICK_LINKS = [
   { label: 'Trợ giúp & hỗ trợ', to: '/bug-reports' },
 ];
 
-const FOOTER_GROUPS = [
+export const CANDIDATE_FOOTER_GROUPS = [
   {
     title: 'Ứng viên',
     links: [
@@ -60,12 +61,12 @@ const FOOTER_GROUPS = [
 
 const CandidateLayout: React.FC = () => (
   <PortalShell
-    navItems={NAV_ITEMS}
+    navItems={CANDIDATE_NAV_ITEMS}
     roleLabel="Ứng viên"
     homeTo="/dashboard"
     accountTo="/account"
-    quickLinks={QUICK_LINKS}
-    footerGroups={FOOTER_GROUPS}
+    quickLinks={CANDIDATE_QUICK_LINKS}
+    footerGroups={CANDIDATE_FOOTER_GROUPS}
   >
     <Outlet />
   </PortalShell>
