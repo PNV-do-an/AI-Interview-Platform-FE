@@ -19,6 +19,9 @@ function SolarSystem() {
       <span className="mission-spark mission-spark-one">✦</span>
       <span className="mission-spark mission-spark-two">✦</span>
       <span className="mission-spark mission-spark-three">✦</span>
+      <span className="mission-spark mission-spark-four">✦</span>
+      <span className="mission-spark mission-spark-five">✦</span>
+      <span className="mission-spark mission-spark-six">✦</span>
       <span className="mission-solar-label">VŨ TRỤ CƠ HỘI<br /><strong>ĐANG CHỜ BẠN!</strong></span>
     </div>
   );
