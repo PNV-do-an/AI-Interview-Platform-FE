@@ -16,6 +16,11 @@ import { CARD, CandidatePageHeader, ICON, SOFT } from '../components/candidateKi
 
 const CV_MAX_BYTES = 10 * 1024 * 1024;
 const LEVEL_OPTIONS = ['BEGINNER', 'INTERMEDIATE', 'ADVANCED'];
+const LEVEL_LABELS: Record<string, string> = {
+  BEGINNER: 'Cơ bản',
+  INTERMEDIATE: 'Trung cấp',
+  ADVANCED: 'Nâng cao',
+};
 
 const label2 = 'text-ds-label-md text-slate-900';
 const note = 'text-ds-body-sm text-slate-400';
@@ -26,7 +31,7 @@ const SectionHead: React.FC<{ icon: string; iconClass: string; title: string; ri
   <div className="flex flex-wrap items-center justify-between gap-space-sm border-b border-surface-container-high pb-space-sm">
     <div className="flex items-center gap-space-sm">
       <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${iconClass}`}>
-        <span className={`${ICON} text-[18px]`}>{icon}</span>
+        <span className={`${ICON} text-[18px]`} aria-hidden="true">{icon}</span>
       </span>
       <h2 className="text-ds-headline-md text-slate-900">{title}</h2>
     </div>
@@ -56,6 +61,7 @@ const CvAnalyzerPage = () => {
   const [file, setFile] = useState<File | null>(null);
   const [fileMsg, setFileMsg] = useState('');
   const fileInput = useRef<HTMLInputElement>(null);
+  const [initialLoading, setInitialLoading] = useState(true);
 
   const [cvText, setCvText] = useState('');
   const [textMsg, setTextMsg] = useState('');
@@ -66,8 +72,14 @@ const CvAnalyzerPage = () => {
 
   useEffect(() => {
     if (user?.role === 'ROLE_USER') {
-      void fetchMyCv();
-      void fetchMySkills();
+      const loadCvData = async () => {
+        setInitialLoading(true);
+        await Promise.all([fetchMyCv(), fetchMySkills()]);
+        setInitialLoading(false);
+      };
+      void loadCvData();
+    } else {
+      setInitialLoading(false);
     }
   }, [fetchMyCv, fetchMySkills, user]);
 
@@ -159,7 +171,7 @@ const CvAnalyzerPage = () => {
         subtitle="Tải file CV (PDF/.txt) — AI trích xuất kỹ năng, kinh nghiệm, học vấn và gợi ý vị trí phù hợp để xây lộ trình ôn tập."
         actions={
           <Link to="/study" className={adminButton('ghost', 'h-10 no-underline')}>
-            <span className={`${ICON} text-[18px] text-primary`}>school</span>
+            <span className={`${ICON} text-[18px] text-primary`} aria-hidden="true">school</span>
             Lộ trình ôn tập
           </Link>
         }
@@ -167,13 +179,13 @@ const CvAnalyzerPage = () => {
 
       {successMsg && (
         <p role="status" className="m-0 flex items-center gap-2 rounded-lg bg-teal-100/50 px-4 py-3 text-ds-body-md text-teal-700">
-          <span className={`${ICON} text-[18px]`}>check_circle</span>
+          <span className={`${ICON} text-[18px]`} aria-hidden="true">check_circle</span>
           {successMsg}
         </p>
       )}
       {error && (
         <p role="alert" className="m-0 flex items-center gap-2 rounded-lg bg-red-100 px-4 py-3 text-ds-body-md text-red-700">
-          <span className={`${ICON} text-[18px]`}>error</span>
+          <span className={`${ICON} text-[18px]`} aria-hidden="true">error</span>
           {error}
         </p>
       )}
@@ -195,24 +207,24 @@ const CvAnalyzerPage = () => {
                 <button
                   type="button"
                   onClick={() => fileInput.current?.click()}
-                  className={adminButton('ghost', 'h-10')}
+                className={adminButton('ghost', 'h-11')}
                 >
                   <span className={`${ICON} text-[18px] text-primary`}>attach_file</span>
                   Chọn file
                 </button>
-                <span className={`min-w-0 flex-1 truncate text-ds-body-md ${file ? 'text-slate-900' : 'text-slate-400'}`}>
+                <span className={`min-w-0 flex-1 truncate text-ds-body-md ${file ? 'text-slate-900' : 'text-slate-400'}`} title={file?.name}>
                   {file ? file.name : 'Chưa chọn file nào'}
                 </span>
               </div>
               <span className={note}>File PDF có lớp chữ hoặc .txt, tối đa 10MB.</span>
-              {fileMsg && <span className="text-ds-body-sm text-error">{fileMsg}</span>}
+              {fileMsg && <span id="cv-file-error" role="alert" aria-live="assertive" className="text-ds-body-sm text-error">{fileMsg}</span>}
               <button
                 type="button"
-                className={adminButton('primary', 'h-10 self-start')}
+                className={adminButton('primary', 'h-11 self-start')}
                 disabled={!file || loading}
                 onClick={handleUpload}
               >
-                <span className={`${ICON} text-[18px]`}>{loading ? 'progress_activity' : 'document_scanner'}</span>
+                <span className={`${ICON} text-[18px]`} aria-hidden="true">{loading ? 'progress_activity' : 'document_scanner'}</span>
                 {loading ? 'Đang phân tích...' : 'Phân tích file'}
               </button>
             </div>
@@ -243,7 +255,12 @@ const CvAnalyzerPage = () => {
         </div>
 
         {/* Kết quả phân tích */}
-        {hasCv ? (
+        {initialLoading ? (
+          <div className={`${CARD} flex min-h-48 flex-col items-center justify-center gap-space-sm p-space-xl text-center`} role="status" aria-live="polite">
+            <span className={`${ICON} animate-spin text-[28px] text-primary`} aria-hidden="true">progress_activity</span>
+            <span className="text-ds-body-md text-slate-600">Đang tải dữ liệu CV...</span>
+          </div>
+        ) : hasCv ? (
           <div className="flex flex-col gap-space-lg">
             <section className={`${CARD} flex flex-col gap-space-md p-space-lg`}>
               <SectionHead
@@ -411,12 +428,12 @@ const CvAnalyzerPage = () => {
                     onChange={(e) => setLevel(e.target.value)}
                   >
                     {levelOptions.map((l) => (
-                      <option key={l} value={l}>{l}</option>
+                      <option key={l} value={l}>{LEVEL_LABELS[l] ?? l}</option>
                     ))}
                   </select>
                 </div>
-                <button type="submit" className={adminButton('primary', 'h-10')} disabled={savingPosition || !position.trim()}>
-                  <span className={`${ICON} text-[18px]`}>{savingPosition ? 'progress_activity' : 'save'}</span>
+                <button type="submit" className={adminButton('primary', 'h-11')} disabled={savingPosition || !position.trim()}>
+                  <span className={`${ICON} text-[18px]`} aria-hidden="true">{savingPosition ? 'progress_activity' : 'save'}</span>
                   Lưu
                 </button>
               </form>
@@ -425,7 +442,7 @@ const CvAnalyzerPage = () => {
         ) : (
           <div className={`${CARD} flex flex-col items-center gap-space-md p-space-xl text-center`}>
             <span className="flex h-14 w-14 items-center justify-center rounded-full bg-slate-200 text-primary">
-              <span className={`${ICON} text-[28px]`}>description</span>
+              <span className={`${ICON} text-[28px]`} aria-hidden="true">description</span>
             </span>
             <div className="flex flex-col gap-1">
               <span className="text-ds-headline-sm font-semibold text-slate-900">Chưa có CV nào</span>

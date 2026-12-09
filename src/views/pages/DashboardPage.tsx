@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import { useCandidateController } from '../../controllers/useCandidateController';
+import { useCvController } from '../../controllers/useCvController';
 import { useMockInterviewController } from '../../controllers/useMockInterviewController';
 import ProgramService from '../../services/program.service';
 import OrderService from '../../services/order.service';
@@ -92,12 +93,14 @@ const monogram = (name?: string) =>
 const CandidateDashboard: React.FC = () => {
   const { user } = useAuth();
   const candidate = useCandidateController();
+  const cvController = useCvController();
   const mock = useMockInterviewController();
   const [jobs, setJobs] = useState<JobSummary[]>([]);
 
   useEffect(() => {
     candidate.fetchMyApplications(0);
     candidate.fetchProfile();
+    cvController.fetchMyCv();
     mock.fetchMySessions(0);
     ProgramService.searchJobs({ page: 0, size: 5 })
       .then((res) => setJobs(res.data.data?.content ?? []))
@@ -134,6 +137,12 @@ const CandidateDashboard: React.FC = () => {
   }, [apps, candidate.applications]);
 
   const sessions = mock.sessions?.content ?? [];
+  const recentSessions = useMemo(() => {
+    const unfinished = sessions.filter((session) => session.status !== 'COMPLETED');
+    const completed = sessions.filter((session) => session.status === 'COMPLETED');
+    return [...unfinished, ...completed].slice(0, 4);
+  }, [sessions]);
+  const unfinishedCount = sessions.filter((session) => session.status !== 'COMPLETED').length;
 
   const scored = useMemo(
     () => sessions.filter((s: InterviewSession) => s.status === 'COMPLETED' && s.overallScore != null),
@@ -143,9 +152,9 @@ const CandidateDashboard: React.FC = () => {
     ? Math.round(scored.reduce((sum, s) => sum + (s.overallScore ?? 0), 0) / scored.length)
     : null;
 
-  const loading = candidate.loading || mock.loading;
+  const loading = candidate.loading || cvController.loading || mock.loading;
   const error = candidate.error || mock.error;
-  const cvFileName = candidate.profile?.cvFileName;
+  const cvFileName = cvController.cv?.fileName || candidate.profile?.cvFileName;
 
   return (
     <div className="flex flex-col gap-space-lg">
@@ -159,16 +168,16 @@ const CandidateDashboard: React.FC = () => {
             : `Bạn có ${counts.pending + counts.scheduled + counts.interviewed} hồ sơ đang trong quy trình tuyển dụng.`
         }
         actions={
-          <>
-            <Link to="/mock-interviews" className="inline-flex h-10 items-center gap-2 rounded-lg bg-primary px-4 text-ds-label-lg font-semibold text-on-primary shadow-sm transition-colors hover:bg-indigo-700 no-underline">
+          <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto">
+            <Link to="/mock-interviews" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-base font-bold text-on-primary shadow-[0_5px_0_rgb(40_33_46_/_0.16)] transition-all hover:-translate-y-0.5 hover:bg-primary-hover hover:shadow-[0_7px_0_rgb(40_33_46_/_0.16)] active:translate-y-0 active:shadow-sm no-underline">
               <span className={`${ICON} text-[18px] text-secondary-container`}>smart_toy</span>
               Luyện phỏng vấn AI ngay
             </Link>
-            <Link to="/my-profile" className="inline-flex h-10 items-center gap-2 rounded-lg bg-slate-200 px-4 text-ds-label-lg text-slate-900 transition-colors hover:bg-slate-200est no-underline">
+            <Link to="/my-profile" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-outline-variant bg-surface-container-high px-5 text-base font-bold text-on-surface transition-all hover:-translate-y-0.5 hover:border-primary/30 hover:bg-surface-container-highest no-underline">
               <span className={`${ICON} text-[18px] text-slate-600`}>edit_document</span>
               Cập nhật CV &amp; Hồ sơ
             </Link>
-          </>
+          </div>
         }
       />
 
@@ -371,7 +380,7 @@ const CandidateDashboard: React.FC = () => {
           </section>
 
           {/* Lịch sử luyện tập AI */}
-          <section className={`${CARD} flex flex-col gap-space-md p-space-lg`}>
+          <section className={`${CARD} flex min-h-[248px] flex-col gap-space-md p-space-lg`}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-space-xs">
                 <span className={`${ICON} text-[22px] text-primary`}>smart_toy</span>
@@ -381,6 +390,11 @@ const CandidateDashboard: React.FC = () => {
                 <span className="text-ds-label-sm text-slate-600">
                   Tổng số: {mock.sessions?.totalElements ?? sessions.length} phiên luyện
                 </span>
+                {unfinishedCount > 0 && (
+                  <span className="rounded-full bg-tertiary-fixed px-2.5 py-1 text-ds-label-sm font-semibold text-on-tertiary-fixed-variant">
+                    {unfinishedCount} bài chưa hoàn tất
+                  </span>
+                )}
                 <Link to="/mock-interviews/history" className="text-ds-label-md text-primary hover:underline">
                   Xem báo cáo
                 </Link>
@@ -389,7 +403,47 @@ const CandidateDashboard: React.FC = () => {
             {sessions.length === 0 && !loading ? (
               <p className="m-0 text-ds-body-md text-slate-600">Chưa có phiên luyện tập nào.</p>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+                <div className="space-y-2 md:hidden">
+                {recentSessions.map((s) => {
+                  const at = parseServerTimestamp(s.completedAt ?? s.createdAt);
+                  const to = s.status === 'COMPLETED' ? `/mock-interviews/${s.id}/result` : `/mock-interviews/${s.id}`;
+                  return (
+                    <article key={s.id} className={`${SOFT} flex flex-col gap-3 p-space-md`}>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="flex min-w-0 items-start gap-2">
+                          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-teal-600" />
+                          <div className="min-w-0">
+                            <h3 className="m-0 truncate text-ds-label-lg font-bold text-slate-900">{s.jobTitle || s.topic || `Phiên ${s.mode}`}</h3>
+                            <p className="m-0 mt-1 text-ds-body-sm text-slate-600">
+                              {at ? `${fmtShort.format(at)}, ${fmtTime.format(at)}` : 'Chưa có thời gian'}
+                            </p>
+                          </div>
+                        </div>
+                        <Link to={to} className="inline-flex min-h-11 shrink-0 items-center rounded-lg px-3 text-ds-label-md font-bold text-primary no-underline transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
+                          {s.status === 'COMPLETED' ? 'Xem' : 'Tiếp tục'}
+                        </Link>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-surface-container-high/60 pt-2">
+                        <span className="text-ds-body-sm text-slate-600">
+                          Điểm AI:{' '}
+                          {s.overallScore != null ? <strong className="text-ds-label-lg text-primary">{Math.round(s.overallScore)}/100</strong> : 'Chưa chấm'}
+                        </span>
+                        {s.status !== 'COMPLETED' ? (
+                          <Pill tone="warning">Đang làm bài</Pill>
+                        ) : s.overallScore != null ? (
+                          <Pill tone={s.overallScore >= 80 ? 'success' : s.overallScore >= 50 ? 'warning' : 'danger'}>
+                            {scoreBand(Math.round(s.overallScore))}
+                          </Pill>
+                        ) : (
+                          <Pill>Đã hoàn thành</Pill>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+                </div>
+                <div className="hidden overflow-x-auto md:block">
                 <table className="w-full border-collapse text-left">
                   <thead>
                     <tr className="bg-slate-50 text-ds-label-sm uppercase tracking-wider text-slate-600">
@@ -401,7 +455,7 @@ const CandidateDashboard: React.FC = () => {
                     </tr>
                   </thead>
                   <tbody className="text-ds-body-sm">
-                    {sessions.slice(0, 4).map((s) => {
+                    {recentSessions.map((s) => {
                       const at = parseServerTimestamp(s.completedAt ?? s.createdAt);
                       const to = s.status === 'COMPLETED' ? `/mock-interviews/${s.id}/result` : `/mock-interviews/${s.id}`;
                       return (
@@ -437,7 +491,7 @@ const CandidateDashboard: React.FC = () => {
                             )}
                           </td>
                           <td className="px-space-md py-3 text-right">
-                            <Link to={to} className="text-ds-label-md font-semibold text-primary hover:underline no-underline">
+                            <Link to={to} className="inline-flex min-h-11 items-center rounded-lg px-3 text-ds-label-md font-semibold text-primary no-underline transition-colors hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50">
                               {s.status === 'COMPLETED' ? 'Xem chi tiết' : 'Tiếp tục'}
                             </Link>
                           </td>
@@ -446,7 +500,8 @@ const CandidateDashboard: React.FC = () => {
                     })}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              </>
             )}
           </section>
         </div>
@@ -483,7 +538,7 @@ const CandidateDashboard: React.FC = () => {
                   <span className="material-symbols-outlined text-[15px]">chevron_right</span>
                 </span>
               </Link>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                 <Link
                   to="/packages"
                   className="inline-flex h-10 items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3 text-sm font-semibold text-white no-underline transition-colors hover:bg-indigo-700"
@@ -575,7 +630,7 @@ const CandidateDashboard: React.FC = () => {
           )}
 
           {/* Mẹo vàng từ AI Copilot — khối demo */}
-          <section className="rounded-xl bg-indigo-600 p-space-lg text-on-primary shadow-sm">
+          <section className="flex min-h-[248px] flex-col rounded-xl bg-primary p-space-lg text-on-primary shadow-sm">
             <div className="flex items-center gap-space-xs">
               <span className={`${ICON} text-[18px] text-secondary-container`}>bolt</span>
               <span className="text-ds-label-sm font-bold uppercase tracking-wider text-secondary-container">Mẹo từ AI Copilot</span>
@@ -586,7 +641,7 @@ const CandidateDashboard: React.FC = () => {
             </p>
             <Link
               to="/mock-interviews"
-              className="mt-space-md inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-white px-4 text-ds-label-md font-bold text-primary shadow-sm no-underline transition-transform active:scale-95"
+                className="mt-auto inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-white px-4 pt-3 text-ds-label-md font-bold text-primary shadow-sm no-underline transition-transform hover:bg-surface-container-low active:scale-95"
             >
               Tạo bài phỏng vấn thử 15 phút
             </Link>
