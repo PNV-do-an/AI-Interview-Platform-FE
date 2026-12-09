@@ -54,9 +54,6 @@ const TwoFactorPage: React.FC = () => {
               <span>EN</span>
               <span className="material-symbols-outlined text-[14px]">expand_more</span>
             </div>
-            <button type="button" aria-label="Đổi giao diện" className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-variant transition-colors hover:bg-surface-high hover:text-ink">
-              <span className="material-symbols-outlined text-[20px]">light_mode</span>
-            </button>
             <Link to="/login" className="inline-flex h-9 items-center justify-center rounded-lg bg-primary-container px-4 text-label-md text-on-primary shadow-sm no-underline transition-colors hover:bg-primary">
               Đăng nhập
             </Link>

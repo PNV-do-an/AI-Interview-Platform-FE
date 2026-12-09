@@ -16,8 +16,9 @@
   --canvas-soft: #ebe5d9;
   --canvas-raised: #e2d9cc;
   --ink: #28212e;
-  --muted: #6f6675;
+  --muted: #665d6c;
   --line: #d9d0c3;
+  --control-line: #827887;
   --lilac: #e9dff0;
 
   --ds-secondary-teal: var(--acid);
@@ -85,8 +86,9 @@ body {
 }
 
 :focus-visible {
-  outline: 3px solid var(--coral);
+  outline: 3px solid var(--primary);
   outline-offset: 3px;
+  box-shadow: 0 0 0 3px var(--paper);
 }
 
 /* Warm the inherited Tailwind palette without changing each legacy screen by hand. */
@@ -170,12 +172,20 @@ body {
   border-radius: 0.8rem;
 }
 
+#root :is(input:not([type='checkbox']):not([type='radio']), textarea, select).border-outline-variant {
+  border-color: var(--control-line) !important;
+}
+
 #root input:focus,
 #root textarea:focus,
 #root select:focus {
   border-color: var(--primary);
-  outline: none;
-  box-shadow: 0 0 0 3px rgb(var(--primary-rgb) / 0.14);
+}
+
+#root :is(input, textarea, select):focus-visible {
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--paper);
 }
 
 .career-shell,
@@ -183,6 +193,55 @@ body {
 .public-shell {
   background-color: var(--canvas);
   color: var(--ink);
+}
+
+.record-label {
+  display: none;
+}
+
+@media (max-width: 1023px) {
+  .responsive-records,
+  .responsive-records tbody {
+    display: block;
+    min-width: 0;
+  }
+
+  .responsive-records thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .responsive-records tbody > tr {
+    display: grid;
+    gap: 0.4rem;
+    margin-block-end: 0.75rem;
+    padding: 0.875rem;
+    border: 1px solid var(--line);
+    border-radius: 0.75rem;
+  }
+
+  .responsive-records td {
+    display: block;
+    width: auto;
+    min-width: 0;
+    padding: 0;
+    border: 0;
+    overflow-wrap: anywhere;
+    text-align: start;
+    white-space: normal;
+  }
+
+  .responsive-records td .record-label {
+    display: block;
+    color: var(--muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+  }
 }
 
 .role-workspace-shell,
