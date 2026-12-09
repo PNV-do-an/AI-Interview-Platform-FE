@@ -96,20 +96,16 @@
 .mission-planet-two { width: 35px; height: 35px; background: #f49d91; }
 .mission-planet-two::after { content: ''; position: absolute; inset: 11px -8px; border: 3px solid #f6cb78; border-radius: 50%; transform: rotate(-25deg); }
 .mission-planet-three { width: 18px; height: 18px; background: var(--mission-accent); }
-.mission-spark { position: absolute; width: 23px; aspect-ratio: 1; background: #f6cb78; color: transparent; font-size: 0; clip-path: polygon(50% 0, 61% 39%, 100% 50%, 61% 61%, 50% 100%, 39% 61%, 0 50%, 39% 39%); animation: mission-twinkle 3.2s ease-in-out infinite; }
+.mission-spark { position: absolute; color: #f6cb78; font-size: 23px; }
 .mission-spark-one { top: 17%; left: 8%; }
-.mission-spark-two { top: 26%; right: 7%; width: 15px; animation-delay: -1.1s; }
-.mission-spark-three { bottom: 15%; right: 18%; width: 19px; animation-delay: -2.2s; }
-.mission-spark-four { top: 7%; right: 29%; width: 13px; animation-delay: -.6s; }
-.mission-spark-five { bottom: 30%; left: 5%; width: 13px; animation-delay: -1.7s; }
-.mission-spark-six { top: 48%; right: 0; width: 18px; animation-delay: -2.6s; }
-@keyframes mission-twinkle { 0%, 100% { opacity: .45; transform: scale(.75); } 50% { opacity: 1; transform: scale(1.2); } }
+.mission-spark-two { top: 26%; right: 7%; font-size: 15px; }
+.mission-spark-three { bottom: 15%; right: 18%; font-size: 19px; }
 .mission-solar-label { position: absolute; bottom: 10%; left: 3%; padding: 12px 16px; border: 1px solid var(--mission-line); border-radius: 15px; background: var(--mission-panel); color: var(--mission-muted); font-size: 10px; line-height: 1.6; letter-spacing: .08em; transform: rotate(-6deg); }
 .mission-solar-label strong { color: var(--mission-accent); font-size: 12px; }
 @keyframes mission-orbit { to { transform: rotate(360deg); } }
 .mission-home .mission-service, .mission-home .mission-final { border-radius: 24px; }
 .mission-home .mission-service-icon { border-radius: 14px; background: var(--mission-space); }
 .mission-home .mission-step { border-top: 2px dashed var(--mission-line); }
-@media (prefers-reduced-motion: reduce) { .mission-orbit, .mission-spark { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .mission-orbit { animation: none; } }
 @media (max-width: 1023px) { .mission-nav, .mission-header-actions { display: none; } .mission-menu-button { display: flex; } }
 @media (max-width: 767px) { .mission-home .mission-hero { min-height: 0; } .mission-home .mission-hero-content { padding-top: 70px; padding-bottom: 10px; } .mission-home .mission-hero-content > p { max-width: 100%; } .mission-solar-system { position: relative; top: auto; right: auto; width: min(84vw, 450px); margin: 24px auto 42px; } .mission-container { width: min(100% - 36px, 1240px); } .mission-header-inner { min-height: 68px; } .mission-hero { min-height: 690px; } .mission-hero-image { background-image: linear-gradient(90deg, rgba(7,19,29,.94), rgba(7,19,29,.55)), linear-gradient(0deg, #07131d, transparent 45%), var(--mission-hero-image); background-position: 62% center; } .mission-hero-content { padding-top: 100px; } .mission-hero h1 { font-size: clamp(39px, 10vw, 58px); } .mission-hero-content > p { font-size: 16px; } .mission-hero-bottom span:last-child { display: none; } .mission-section, .mission-journey { padding-block: 76px; } .mission-section-heading { align-items: start; flex-direction: column; gap: 20px; } .mission-services, .mission-steps { grid-template-columns: 1fr; } .mission-service { min-height: 250px; } .mission-steps { gap: 28px; } .mission-final-wrap { padding-block: 76px; } .mission-final { align-items: start; flex-direction: column; padding: 30px; } .mission-footer-grid { grid-template-columns: repeat(2, 1fr); gap: 36px; } .mission-footer-grid > div:first-child { grid-column: 1 / -1; } .mission-footer-bottom { flex-direction: column; } }
