@@ -69,7 +69,7 @@ const PortalShell: React.FC<PortalShellProps> = ({
             <span className="flex size-10 items-center justify-center rounded-[14px] border border-[#604273]/20 bg-[#e9dff0]"><BrandLogo markClass="h-7" nameClass="hidden" /></span>
             <span className="hidden flex-col leading-none sm:flex">
               <span className="text-sm font-bold tracking-[-0.04em] text-[#28212e]">AI Interview</span>
-              <span className="mt-1 font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#6f6675]">{roleLabel} / workspace</span>
+              <span className="mt-1 font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#6f6675]">{roleLabel} / Không gian làm việc</span>
             </span>
           </Link>
 

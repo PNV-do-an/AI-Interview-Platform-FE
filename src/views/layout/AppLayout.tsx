@@ -22,8 +22,8 @@ const WORKSPACES: { title: string; items: NavItem[] }[] = [
   {
     title: 'Tuyển dụng',
     items: [
-      { to: '/my-jobs', label: 'Quản lý JD', icon: 'description', roles: ['ROLE_INTERVIEWER', 'ROLE_STAFF', 'ROLE_ADMIN'] },
-      { to: '/jobs/new', label: 'Tạo JD mới', icon: 'add', roles: ['ROLE_INTERVIEWER', 'ROLE_STAFF', 'ROLE_ADMIN'] },
+      { to: '/my-jobs', label: 'Quản lý tin tuyển dụng', icon: 'description', roles: ['ROLE_INTERVIEWER', 'ROLE_STAFF', 'ROLE_ADMIN'] },
+      { to: '/jobs/new', label: 'Đăng tin tuyển dụng', icon: 'add', roles: ['ROLE_INTERVIEWER', 'ROLE_STAFF', 'ROLE_ADMIN'] },
       // TẠM TẮT (24/11/2026): đặt lịch phỏng vấn
       // { to: '/my-slots', label: 'Lịch rảnh phỏng vấn', icon: 'calendar_month', roles: ['ROLE_INTERVIEWER', 'ROLE_STAFF', 'ROLE_ADMIN'] },
     ],
@@ -121,7 +121,7 @@ const AppLayout: React.FC = () => {
             </div>
             
             <div className="px-4 py-4">
-              <nav className="flex flex-col gap-5" aria-label="Điều hướng workspace">
+              <nav className="flex flex-col gap-5" aria-label="Điều hướng không gian làm việc">
                 {workspaces.map((section) => (
                   <div key={section.title} className="flex flex-col gap-1">
                     <span className="px-3 pb-1 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-primary">{section.title}</span>

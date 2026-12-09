@@ -13,7 +13,7 @@ const NAV_ITEMS: PortalNavItem[] = [
   { to: '/my-applications', label: 'Đơn ứng tuyển' },
   // TẠM TẮT (24/11/2026): lịch phỏng vấn
   // { to: '/my-interviews', label: 'Lịch phỏng vấn' },
-  { to: '/mock-interviews', label: 'Luyện AI' },
+  { to: '/mock-interviews', label: 'Phỏng vấn AI' },
   { to: '/cv-builder', label: 'Tạo CV' },
   { to: '/payments', label: 'Thanh toán' },
 ];

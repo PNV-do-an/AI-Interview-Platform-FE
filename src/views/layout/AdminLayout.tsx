@@ -38,7 +38,7 @@ const NAV: { title: string; items: AdminNavItem[] }[] = [
         badge: 'users',
       },
       {
-        to: '/admin/job-approvals', label: 'Kiểm duyệt JD', icon: 'fact_check',
+        to: '/admin/job-approvals', label: 'Kiểm duyệt tin tuyển dụng', icon: 'fact_check',
         roles: ['ROLE_ADMIN', 'ROLE_STAFF'], badge: 'pending', badgeSuffix: 'chờ duyệt',
         children: [
           { to: '/admin/job-approvals', label: 'Chờ duyệt', badge: 'pending' },
@@ -302,7 +302,7 @@ const AdminLayout: React.FC = () => {
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
                   aria-label="Tìm kiếm toàn hệ thống"
-                  placeholder="Tìm kiếm ứng viên, JD, doanh nghiệp, phiên phỏng vấn..."
+                  placeholder="Tìm ứng viên, tin tuyển dụng, doanh nghiệp hoặc phiên phỏng vấn..."
                   className="w-full h-10 pl-10 pr-space-md rounded-xl bg-surface-container-lowest border border-outline-variant text-on-surface text-ds-body-sm placeholder:text-on-surface-variant focus:border-primary focus:ring-2 focus:ring-primary focus:outline-none transition-all shadow-sm"
                 />
               </form>
@@ -317,7 +317,7 @@ const AdminLayout: React.FC = () => {
           <div className="flex items-center gap-space-md shrink-0">
             <Link
               to={isAdmin ? '/admin/audit' : '/admin/job-approvals'}
-              aria-label={isAdmin ? 'Nhật ký hoạt động' : 'Kiểm duyệt JD'}
+              aria-label={isAdmin ? 'Nhật ký hoạt động' : 'Kiểm duyệt tin tuyển dụng'}
               className="w-10 h-10 rounded-xl hover:bg-surface-container flex items-center justify-center text-on-surface-variant hover:text-on-surface transition-colors border border-outline-variant/40 no-underline"
             >
               <span className="material-symbols-outlined text-[20px]" aria-hidden="true">{isAdmin ? 'receipt_long' : 'fact_check'}</span>

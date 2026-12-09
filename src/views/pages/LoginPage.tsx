@@ -44,20 +44,18 @@ const GoogleIcon: React.FC = () => (
 
 const LOGIN_BENEFITS = [
   {
-    title: 'Phản xạ thời gian thực',
-    body: 'AI phân tích giọng nói, ngữ điệu và cấu trúc trả lời ngay trong buổi luyện.',
+    title: 'Luyện phỏng vấn cùng AI',
+    body: 'Thực hành trả lời câu hỏi và xem phản hồi sau buổi luyện.',
   },
   {
-    title: 'Chuẩn hóa theo khung STAR',
-    body: 'Ngân hàng câu hỏi thực chiến bám sát quy trình phỏng vấn quốc tế.',
+    title: 'Hoàn thiện hồ sơ',
+    body: 'Xây dựng CV và chuẩn bị hồ sơ cho vị trí bạn quan tâm.',
   },
   {
-    title: 'Kết nối nhà tuyển dụng',
-    body: 'Hồ sơ năng lực nổi bật đến thẳng doanh nghiệp công nghệ và Mentor.',
+    title: 'Khám phá việc làm',
+    body: 'Tìm kiếm cơ hội và theo dõi các đơn ứng tuyển.',
   },
 ];
-
-const COMPANY_CHIPS = ['VNG', 'FPT SOFTWARE', 'VIETTEL', 'SHOPEE', 'PAYOS'];
 
 const LoginPage: React.FC = () => {
   const { login, loginWithGoogle, loading, error, errorStatus } = useAuth();
@@ -192,7 +190,7 @@ const LoginPage: React.FC = () => {
                   sự nghiệp
                 </h1>
                 <p className="max-w-lg text-sm leading-relaxed text-slate-300/90">
-                  Hơn 50.000+ ứng viên rèn luyện phản xạ thời gian thực và gia nhập các tập đoàn công nghệ lớn.
+                  Chuẩn bị cho cơ hội nghề nghiệp tiếp theo với các công cụ luyện tập và quản lý ứng tuyển.
                 </p>
               </div>
 
@@ -217,7 +215,7 @@ const LoginPage: React.FC = () => {
                       MA
                     </div>
                     <div className="flex flex-col">
-                      <h4 className="text-[15px] font-semibold leading-5 text-white">Nguyễn Minh Anh</h4>
+                      <h4 className="text-[15px] font-semibold leading-5 text-white">Ví dụ báo cáo phỏng vấn</h4>
                       <p className="text-[12px] leading-[18px] text-slate-400">Ứng viên Kỹ sư Phần mềm</p>
                     </div>
                   </div>
@@ -246,18 +244,9 @@ const LoginPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="relative z-10 border-t border-white/10 pt-4">
-              <p className="mb-2.5 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-                Được tin dùng tại các tập đoàn hàng đầu
-              </p>
-              <div className="flex items-center justify-between gap-2">
-                {COMPANY_CHIPS.map((chip) => (
-                  <span key={chip} className="rounded-lg bg-surface-highest/15 px-2.5 py-1.5 text-[11px] font-bold tracking-wider text-surface">
-                    {chip}
-                  </span>
-                ))}
-              </div>
-            </div>
+            <p className="relative z-10 border-t border-white/10 pt-4 text-xs leading-5 text-slate-400">
+              Đồng hành cùng bạn trong quá trình chuẩn bị và ứng tuyển.
+            </p>
           </section>
 
           {/* RIGHT PANEL: form đăng nhập */}
@@ -438,7 +427,7 @@ const LoginPage: React.FC = () => {
               <p className="text-center text-[12px] leading-[18px] text-ink-variant">
                 Chưa có tài khoản?{' '}
                 <Link to="/register" className="font-semibold text-primary hover:underline">
-                  Đăng ký ngay miễn phí
+                  Đăng ký tài khoản
                 </Link>
               </p>
             </div>

@@ -89,7 +89,7 @@ const StudyProgramDetailPage = () => {
     if (result) {
       setEvaluations((prev) => ({ ...prev, [question.id]: result }));
     } else {
-      setAnswerError('Không đánh giá được câu trả lời — thử lại sau.');
+      setAnswerError('Không thể đánh giá câu trả lời. Vui lòng thử lại sau.');
     }
   };
 

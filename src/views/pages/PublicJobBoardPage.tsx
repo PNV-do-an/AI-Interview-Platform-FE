@@ -755,15 +755,17 @@ const PublicJobBoardPage: React.FC = () => {
               <div className="max-w-3xl">
                 <div className="inline-flex items-center gap-space-xs px-space-sm py-1 rounded-full bg-secondary-container text-on-secondary-container font-label-sm text-label-sm uppercase tracking-wider mb-space-xs">
                   <span className="material-symbols-outlined text-[14px]">bolt</span>
-                  AI Job Match &amp; Simulation Engine
+                  Tìm việc và luyện phỏng vấn
                 </div>
                 <h1 className="font-headline-xl text-headline-xl md:font-display-sm md:text-display-sm text-on-surface tracking-tight">
                   Khám phá cơ hội nghề nghiệp &amp; Luyện phỏng vấn cùng AI
                 </h1>
                 <p className="mt-space-xs font-body-lg text-body-lg text-on-surface-variant">
                   {loading
-                    ? 'Đang kết nối tới kho việc làm...'
-                    : `${jobs.length} vị trí công nghệ đang tuyển dụng, cập nhật trực tiếp từ nhà tuyển dụng.`}
+                    ? 'Đang tải danh sách việc làm...'
+                    : error
+                      ? 'Hiện không thể tải danh sách việc làm. Vui lòng thử lại.'
+                      : `${jobs.length} vị trí công nghệ đang tuyển dụng, cập nhật trực tiếp từ nhà tuyển dụng.`}
                 </p>
               </div>
               <div className="hidden lg:flex items-center gap-space-sm bg-surface-container-lowest p-space-sm px-space-md rounded-xl shadow-sm border border-outline-variant/30">
@@ -771,7 +773,7 @@ const PublicJobBoardPage: React.FC = () => {
                 <div className="flex flex-col">
                   <span className="font-label-sm text-label-sm text-on-surface-variant uppercase">Cơ hội đang mở</span>
                   <span className="font-headline-sm text-headline-sm text-on-surface leading-tight font-bold">
-                    {loading ? 'Đang tải...' : `${jobs.length} vị trí tuyển dụng`}
+                    {loading ? 'Đang tải...' : error ? 'Chưa có thông tin' : `${jobs.length} vị trí tuyển dụng`}
                   </span>
                 </div>
               </div>
@@ -809,8 +811,8 @@ const PublicJobBoardPage: React.FC = () => {
                     <option value="hcm">TP. Hồ Chí Minh</option>
                     <option value="hn">Hà Nội</option>
                     <option value="dn">Đà Nẵng</option>
-                    <option value="remote">Remote / Làm từ xa</option>
-                    <option value="hybrid">Mô hình Hybrid</option>
+                    <option value="remote">Làm việc từ xa</option>
+                    <option value="hybrid">Làm việc kết hợp</option>
                   </select>
                   <span className="material-symbols-outlined text-outline-variant absolute right-3 pointer-events-none text-[18px]">
                     expand_more
@@ -843,7 +845,7 @@ const PublicJobBoardPage: React.FC = () => {
                         : 'bg-surface-container-high text-on-surface hover:bg-surface-container-highest'
                     }`}
                   >
-                    {option.label} ({quickCounts[option.value]})
+                    {option.label}{!loading && !error && ` (${quickCounts[option.value]})`}
                   </button>
                 ))}
               </div>
@@ -890,7 +892,7 @@ const PublicJobBoardPage: React.FC = () => {
                           <span className="group-hover:text-primary transition-colors">{option.label}</span>
                         </span>
                         <span className="text-on-surface-variant font-label-sm text-label-sm bg-surface-container px-2 py-0.5 rounded-full">
-                          {industryCounts[option.value]}
+                          {loading || error ? '—' : industryCounts[option.value]}
                         </span>
                       </label>
                     ))}
@@ -942,7 +944,7 @@ const PublicJobBoardPage: React.FC = () => {
                             <span className={active ? 'font-semibold text-primary' : ''}>{option.label}</span>
                           </span>
                           <span className="text-on-surface-variant font-label-sm text-label-sm">
-                            {experienceCounts[option.value]}
+                            {loading || error ? '—' : experienceCounts[option.value]}
                           </span>
                         </label>
                       );
@@ -995,7 +997,7 @@ const PublicJobBoardPage: React.FC = () => {
                         <label
                           key={option.value}
                           className="flex items-center gap-2 text-body-sm font-body-sm text-on-surface cursor-pointer"
-                          title={`${workTypeCounts[option.value]} việc làm`}
+                          title={loading || error ? 'Chưa có thông tin việc làm' : `${workTypeCounts[option.value]} việc làm`}
                         >
                           <input
                             className="w-4 h-4 rounded text-primary accent-primary"
@@ -1004,7 +1006,7 @@ const PublicJobBoardPage: React.FC = () => {
                             onChange={() => toggleWorkType(option.value)}
                           />
                           <span className={active ? 'font-semibold text-primary' : ''}>
-                            {option.label} ({workTypeCounts[option.value]})
+                            {option.label}{!loading && !error && ` (${workTypeCounts[option.value]})`}
                           </span>
                         </label>
                       );
@@ -1036,7 +1038,7 @@ const PublicJobBoardPage: React.FC = () => {
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-space-md bg-surface-container-lowest p-space-md rounded-xl shadow-sm border border-outline-variant/30">
                 <div className="flex items-center gap-2">
                   <span className="font-headline-sm text-headline-sm text-on-surface font-bold">
-                    {loading ? 'Đang tải việc làm...' : `Tìm thấy ${filteredJobs.length} việc làm phù hợp`}
+                    {loading ? 'Đang tải việc làm...' : error ? 'Không thể tải kết quả tìm kiếm' : `Tìm thấy ${filteredJobs.length} việc làm phù hợp`}
                   </span>
                   {!loading && <span className="hidden sm:inline-block w-2 h-2 rounded-full bg-secondary" />}
                 </div>

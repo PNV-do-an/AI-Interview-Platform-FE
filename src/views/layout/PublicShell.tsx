@@ -10,7 +10,7 @@ interface NavItem {
 const NAV_ITEMS: NavItem[] = [
   { to: '/', label: 'Trang chủ' },
   { to: '/opportunities', label: 'Tìm việc làm' },
-  { to: '/ai-interview', label: 'Luyện AI' },
+  { to: '/ai-interview', label: 'Phỏng vấn AI' },
   { to: '/cv-builder', label: 'Tạo CV' },
   { to: '/pricing', label: 'Bảng giá' },
 ];
@@ -62,7 +62,7 @@ const PublicShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
           <div className="hidden shrink-0 items-center gap-3 sm:flex">
             <Link to="/login" className="px-2 py-2 text-sm font-semibold text-[#4d4654] no-underline transition hover:text-[#604273]">Đăng nhập</Link>
             <Link to="/register" className="public-cta inline-flex min-h-11 items-center gap-2 rounded-xl px-4 text-sm font-bold no-underline">
-              Vào phòng thử<span aria-hidden="true">↗</span>
+              Tạo tài khoản<span aria-hidden="true">↗</span>
             </Link>
           </div>
 
@@ -109,9 +109,9 @@ const PublicShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
               <span className="flex size-10 items-center justify-center rounded-[14px] bg-[#fffdf7]/10"><BrandLogo markClass="h-7" nameClass="hidden" /></span>
               <span className="text-base font-bold tracking-tight">AI Interview</span>
             </Link>
-            <p className="mt-4 text-sm leading-6 text-[#e7dce9]/80">Một phòng thử nhỏ cho những bước đi nghề nghiệp lớn. Diễn tập, hoàn thiện hồ sơ và gặp cơ hội mới.</p>
+            <p className="mt-4 text-sm leading-6 text-[#e7dce9]/80">Nền tảng hỗ trợ bạn luyện phỏng vấn, hoàn thiện hồ sơ và khám phá cơ hội nghề nghiệp.</p>
             <span className="mt-4 inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-widest text-[#d5ef6c]">
-              <span className="size-2 rounded-full bg-[#d5ef6c]" aria-hidden="true" />Trạm đang phát tín hiệu
+              <span className="size-2 rounded-full bg-[#d5ef6c]" aria-hidden="true" />Đồng hành trên hành trình sự nghiệp
             </span>
           </div>
           <div>
@@ -131,7 +131,7 @@ const PublicShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
             </ul>
           </div>
           <div className="flex flex-col items-start justify-between gap-6 md:items-end">
-            <span className="rotate-2 rounded-lg border border-[#fffdf7]/20 px-3 py-2 font-mono text-[10px] uppercase tracking-wider text-[#fffdf7]/70">Được làm ở Trái Đất</span>
+            <span className="rotate-2 rounded-lg border border-[#fffdf7]/20 px-3 py-2 font-mono text-[10px] uppercase tracking-wider text-[#fffdf7]/70">Phát triển sự nghiệp cùng AI</span>
             <p className="m-0 text-left text-xs text-[#e7dce9]/65 md:text-right">© {new Date().getFullYear()} AI Interview Platform<br />Mọi quyền được bảo lưu.</p>
           </div>
         </div>
