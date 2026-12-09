@@ -37,11 +37,11 @@ export const CandidatePageHeader: React.FC<{
           </React.Fragment>
         ))}
       </nav>
-      <h1 className="mt-2 text-ds-display-sm font-bold tracking-tight text-on-surface">{title}</h1>
+      <h1 className="mt-2 text-ds-headline-xl font-bold tracking-tight text-on-surface sm:text-ds-display-sm">{title}</h1>
       {subtitle && <p className="mt-1 max-w-3xl text-ds-body-md text-on-surface-variant">{subtitle}</p>}
     </div>
     {(actions || status) && (
-      <div className="flex shrink-0 flex-col items-start gap-space-sm lg:items-end">
+      <div className="flex w-full shrink-0 flex-col items-start gap-space-sm lg:w-auto lg:items-end">
         {status}
         {actions && <div className="flex flex-wrap items-center gap-space-sm">{actions}</div>}
       </div>

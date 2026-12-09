@@ -12,13 +12,14 @@ import { useStudyController } from '../../controllers/useStudyController';
 import { useAuth } from '../../context/AuthContext';
 import {
   AnswerEvaluationResponse,
+  ARCHETYPE_LABELS,
   DIFFICULTY_LABELS,
   PROGRAM_STATUS_LABELS,
   PROGRAM_TYPE_LABELS,
   QUESTION_TYPE_LABELS,
   QuestionResponse,
 } from '../../models/Study.model';
-import { adminButton, adminInputClass, Pagination } from '../components/adminKit';
+import { adminButton, adminInputClass, fmtServer, Pagination } from '../components/adminKit';
 import { CARD, CandidatePageHeader, ICON, SOFT } from '../components/candidateKit';
 
 const PAGE_SIZE = 10;
@@ -33,9 +34,7 @@ const STATUS_TONE: Record<string, string> = {
 
 const TYPE_CHIP: Record<string, string> = {
   MCQ: 'bg-primary-fixed text-primary',
-  SHORT_ANSWER: 'bg-teal-100/40 text-teal-600',
-  CODE: 'bg-tertiary-fixed text-on-tertiary-fixed',
-  AUDIO: 'bg-slate-200 text-slate-600',
+  ESSAY: 'bg-teal-100/40 text-teal-600',
 };
 
 const StudyProgramDetailPage = () => {
@@ -44,11 +43,10 @@ const StudyProgramDetailPage = () => {
   const { user } = useAuth();
   const {
     program, topics, questions, loading, error,
-    fetchProgram, fetchTopics, fetchQuestions, submitAnswer,
+    summary, studyLog, resetStudy, fetchProgram, fetchTopics, fetchSummary, fetchStudyLog, fetchQuestions, submitAnswer,
   } = useStudyController();
 
   const [activeTopicId, setActiveTopicId] = useState<number | null>(null);
-  const [page, setPage] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [evaluations, setEvaluations] = useState<Record<number, AnswerEvaluationResponse>>({});
   const [submittingId, setSubmittingId] = useState<number | null>(null);
@@ -56,10 +54,16 @@ const StudyProgramDetailPage = () => {
 
   useEffect(() => {
     if (user?.role === 'ROLE_USER' && Number.isFinite(programId)) {
+      resetStudy();
+      setActiveTopicId(null);
+      setAnswers({});
+      setEvaluations({});
       void fetchProgram(programId);
       void fetchTopics(programId);
+      void fetchSummary(programId);
+      void fetchStudyLog(programId);
     }
-  }, [fetchProgram, fetchTopics, programId, user]);
+  }, [fetchProgram, fetchStudyLog, fetchSummary, fetchTopics, programId, resetStudy, user]);
 
   const loadQuestions = useCallback(async (topicId: number, nextPage: number) => {
     setAnswerError('');
@@ -68,14 +72,12 @@ const StudyProgramDetailPage = () => {
 
   const selectTopic = (topicId: number) => {
     setActiveTopicId(topicId);
-    setPage(0);
     setAnswers({});
     setEvaluations({});
     void loadQuestions(topicId, 0);
   };
 
   const onPage = (nextPage: number) => {
-    setPage(nextPage);
     if (activeTopicId !== null) void loadQuestions(activeTopicId, nextPage);
   };
 
@@ -117,7 +119,7 @@ const StudyProgramDetailPage = () => {
         subtitle={program?.description}
         actions={
           <Link to="/study" className={adminButton('ghost', 'h-10 no-underline')}>
-            <span className={`${ICON} text-[18px] text-primary`}>arrow_back</span>
+            <span className={`${ICON} text-[18px] text-primary`} aria-hidden="true">arrow_back</span>
             Về danh sách
           </Link>
         }
@@ -125,7 +127,7 @@ const StudyProgramDetailPage = () => {
 
       {error && (
         <p role="alert" className="m-0 flex items-center gap-2 rounded-lg bg-red-100 px-4 py-3 text-ds-body-md text-red-700">
-          <span className={`${ICON} text-[18px]`}>error</span>
+          <span className={`${ICON} text-[18px]`} aria-hidden="true">error</span>
           {error}
         </p>
       )}
@@ -150,6 +152,10 @@ const StudyProgramDetailPage = () => {
               {program.completedTopics}/{program.totalTopics} chủ đề
             </span>
           </div>
+          <div className="flex flex-wrap gap-space-md text-ds-label-sm text-slate-500">
+            <span>Tạo ngày: {program.createdAt ? fmtServer(program.createdAt, 'date') : '—'}</span>
+            {program.completedAt && <span>Hoàn thành: {fmtServer(program.completedAt, 'date')}</span>}
+          </div>
         </section>
       )}
 
@@ -158,7 +164,7 @@ const StudyProgramDetailPage = () => {
         <section className={`${CARD} flex flex-col gap-space-sm p-space-lg lg:col-span-1`}>
           <div className="flex items-center gap-space-sm border-b border-surface-container-high pb-space-sm">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-              <span className={`${ICON} text-[18px]`}>topic</span>
+            <span className={`${ICON} text-[18px]`} aria-hidden="true">topic</span>
             </span>
             <h2 className="text-ds-headline-md text-slate-900">Chủ đề ({topics.length})</h2>
           </div>
@@ -174,7 +180,7 @@ const StudyProgramDetailPage = () => {
                     key={topic.id}
                     type="button"
                     onClick={() => selectTopic(topic.id)}
-                    className={`flex flex-col gap-1 rounded-lg border-0 p-space-md text-left transition-colors ${
+                    className={`flex min-h-11 cursor-pointer flex-col gap-1 rounded-lg border-0 p-space-md text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/50 ${
                       active ? 'bg-primary text-on-primary' : `${SOFT} hover:bg-slate-200`
                     }`}
                   >
@@ -202,26 +208,31 @@ const StudyProgramDetailPage = () => {
         </section>
 
         {/* Câu hỏi + trả lời */}
-        <section className={`${CARD} flex flex-col gap-space-md p-space-lg lg:col-span-2`}>
+        <section className={`${CARD} flex flex-col gap-space-md p-space-lg lg:col-span-2`} aria-busy={loading}>
           <div className="flex items-center gap-space-sm border-b border-surface-container-high pb-space-sm">
             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-teal-600/10 text-teal-600">
-              <span className={`${ICON} text-[18px]`}>quiz</span>
+              <span className={`${ICON} text-[18px]`} aria-hidden="true">quiz</span>
             </span>
             <h2 className="text-ds-headline-md text-slate-900">Câu hỏi</h2>
           </div>
 
           {activeTopicId === null ? (
             <div className="flex flex-col items-center gap-space-md py-space-lg text-center">
-              <span className={`${ICON} text-[32px] text-slate-400`}>touch_app</span>
+              <span className={`${ICON} text-[32px] text-slate-400`} aria-hidden="true">touch_app</span>
               <span className={note}>Chọn một chủ đề bên trái để xem câu hỏi.</span>
+            </div>
+          ) : loading && !questions ? (
+            <div className="flex flex-col items-center gap-space-sm py-space-lg text-center" role="status" aria-live="polite">
+              <span className={`${ICON} animate-spin text-[28px] text-primary`} aria-hidden="true">progress_activity</span>
+              <span className={note}>Đang tải câu hỏi...</span>
             </div>
           ) : questions && questions.content.length === 0 ? (
             <span className={note}>Chủ đề này chưa có câu hỏi nào.</span>
           ) : (
             <>
               {answerError && (
-                <p role="alert" className="m-0 flex items-center gap-2 rounded-lg bg-red-100 px-4 py-3 text-ds-body-md text-red-700">
-                  <span className={`${ICON} text-[18px]`}>error</span>
+                <p role="alert" aria-live="assertive" className="m-0 flex items-center gap-2 rounded-lg bg-red-100 px-4 py-3 text-ds-body-md text-red-700">
+                  <span className={`${ICON} text-[18px]`} aria-hidden="true">error</span>
                   {answerError}
                 </p>
               )}
@@ -230,7 +241,7 @@ const StudyProgramDetailPage = () => {
                 return (
                   <div key={q.id} className="flex flex-col gap-space-sm rounded-xl border border-surface-container-high p-space-md">
                     <div className="flex flex-wrap items-center gap-space-xs">
-                      <span className={`rounded-full px-2.5 py-0.5 text-ds-label-sm font-bold ${TYPE_CHIP[q.questionType] ?? TYPE_CHIP.SHORT_ANSWER}`}>
+                      <span className={`rounded-full px-2.5 py-0.5 text-ds-label-sm font-bold ${TYPE_CHIP[q.questionType] ?? 'bg-slate-200 text-slate-600'}`}>
                         {QUESTION_TYPE_LABELS[q.questionType] ?? q.questionType}
                       </span>
                       {q.skillTag && <span className="text-ds-label-sm text-slate-600">{q.skillTag}</span>}
@@ -264,23 +275,26 @@ const StudyProgramDetailPage = () => {
                         ))}
                       </div>
                     ) : (
-                      <textarea
-                        aria-label="Câu trả lời của bạn"
-                        className={`${adminInputClass} h-auto min-h-[96px] resize-y py-space-sm leading-relaxed`}
-                        value={answers[q.id] ?? ''}
-                        onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
-                        placeholder={q.questionType === 'CODE' ? 'Viết mã nguồn hoặc mô tả cách giải...' : 'Nhập câu trả lời của bạn...'}
-                      />
+                      <label className="flex flex-col gap-space-xs" htmlFor={`answer-${q.id}`}>
+                        <span className="text-ds-label-md font-semibold text-slate-900">Câu trả lời</span>
+                        <textarea
+                          id={`answer-${q.id}`}
+                          className={`${adminInputClass} h-auto min-h-[96px] resize-y py-space-sm leading-relaxed`}
+                          value={answers[q.id] ?? ''}
+                          onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
+                          placeholder="Nhập câu trả lời của bạn..."
+                        />
+                      </label>
                     )}
 
                     {!evaluation && (
                       <button
                         type="button"
-                        className={adminButton('primary', 'h-9 self-start')}
+                        className={adminButton('primary', 'h-11 self-start')}
                         disabled={!((answers[q.id] ?? '').trim()) || submittingId !== null || loading}
                         onClick={() => void handleSubmit(activeTopicId as number, q)}
                       >
-                        <span className={`${ICON} text-[18px]`}>
+                        <span className={`${ICON} text-[18px]`} aria-hidden="true">
                           {submittingId === q.id ? 'progress_activity' : 'send'}
                         </span>
                         {submittingId === q.id ? 'Đang chấm...' : 'Nộp câu trả lời'}
@@ -290,11 +304,7 @@ const StudyProgramDetailPage = () => {
                     {evaluation && (
                       <div className="flex flex-col gap-space-sm rounded-lg bg-slate-50 p-space-md">
                         <div className="flex flex-wrap items-center gap-space-sm">
-                          {evaluation.score != null && (
-                            <span className="text-ds-headline-sm font-bold text-primary tabular-nums">
-                              Điểm: {evaluation.score}
-                            </span>
-                          )}
+                          <span className="text-ds-headline-sm font-bold text-primary tabular-nums">Điểm: {evaluation.score == null ? '—' : evaluation.score.toFixed(1)}</span>
                           {evaluation.isCorrect != null && (
                             <span className={`rounded-full px-2.5 py-0.5 text-ds-label-sm font-bold ${
                               evaluation.isCorrect ? 'bg-teal-100/40 text-teal-600' : 'bg-red-100/50 text-error'
@@ -303,6 +313,14 @@ const StudyProgramDetailPage = () => {
                             </span>
                           )}
                         </div>
+                        {(evaluation.criteria ?? []).length > 0 && <div className="flex flex-col gap-1">
+                          <span className="text-ds-label-sm font-semibold uppercase tracking-wider text-slate-600">Điểm theo tiêu chí</span>
+                          {(evaluation.criteria ?? []).map((criterion, index) => <div key={`${criterion.name}-${index}`} className="flex flex-wrap items-baseline gap-2 text-ds-body-sm">
+                            <span className="font-semibold text-slate-900">{criterion.name}</span>
+                            {criterion.score != null && <span className="font-semibold text-primary">{criterion.score.toFixed(1)}{criterion.maxScore != null ? `/${criterion.maxScore.toFixed(1)}` : ''}</span>}
+                            {criterion.comment && <span className="basis-full text-slate-600">{criterion.comment}</span>}
+                          </div>)}
+                        </div>}
                         {evaluation.feedback && <span className="text-ds-body-md text-slate-900">{evaluation.feedback}</span>}
                         {evaluation.modelAnswer && (
                           <div className="flex flex-col gap-1">
@@ -316,21 +334,21 @@ const StudyProgramDetailPage = () => {
                             <span className="whitespace-pre-wrap text-ds-body-sm leading-relaxed text-slate-600">{evaluation.explanation}</span>
                           </div>
                         )}
-                        {evaluation.strengths.length > 0 && (
+                        {(evaluation.strengths ?? []).length > 0 && (
                           <div className="flex flex-col gap-1">
                             <span className="text-ds-label-sm font-semibold uppercase tracking-wider text-teal-600">Điểm mạnh</span>
                             <ul className="m-0 list-disc pl-5 text-ds-body-sm text-slate-600">
-                              {evaluation.strengths.map((s, i) => (
+                            {(evaluation.strengths ?? []).map((s, i) => (
                                 <li key={i} className="mb-0.5">{s}</li>
                               ))}
                             </ul>
                           </div>
                         )}
-                        {evaluation.improvements.length > 0 && (
+                        {(evaluation.improvements ?? []).length > 0 && (
                           <div className="flex flex-col gap-1">
                             <span className="text-ds-label-sm font-semibold uppercase tracking-wider text-error">Cần cải thiện</span>
                             <ul className="m-0 list-disc pl-5 text-ds-body-sm text-slate-600">
-                              {evaluation.improvements.map((s, i) => (
+                            {(evaluation.improvements ?? []).map((s, i) => (
                                 <li key={i} className="mb-0.5">{s}</li>
                               ))}
                             </ul>
@@ -353,6 +371,42 @@ const StudyProgramDetailPage = () => {
           )}
         </section>
       </div>
+
+      <section className={`${CARD} flex flex-col gap-space-md p-space-lg`}>
+        <div className="flex items-center justify-between gap-space-sm border-b border-surface-container-high pb-space-sm">
+          <h2 className="text-ds-headline-md text-slate-900">Tổng quan tiến độ</h2>
+          {summary?.stats?.avgScore != null && <span className="text-ds-headline-sm font-bold text-primary">{summary.stats.avgScore.toFixed(1)}</span>}
+        </div>
+        {summary?.stats ? <div className="grid grid-cols-2 gap-space-sm md:grid-cols-4">
+          <div className={`${SOFT} rounded-lg p-space-sm`}><span className={note}>Tổng câu hỏi</span><strong className="block text-ds-headline-sm text-slate-900">{summary.stats.totalQuestions ?? 0}</strong></div>
+          <div className={`${SOFT} rounded-lg p-space-sm`}><span className={note}>Đã trả lời</span><strong className="block text-ds-headline-sm text-slate-900">{summary.stats.answered ?? 0}</strong></div>
+          <div className={`${SOFT} rounded-lg p-space-sm`}><span className={note}>Điểm trung bình</span><strong className="block text-ds-headline-sm text-slate-900">{summary.stats.avgScore == null ? '—' : summary.stats.avgScore.toFixed(1)}</strong></div>
+          <div className={`${SOFT} rounded-lg p-space-sm`}><span className={note}>Mức độ</span><strong className="block text-ds-headline-sm text-slate-900">{summary.aiSummary?.level ?? '—'}</strong></div>
+        </div> : <span className={note}>Chưa có đủ dữ liệu để tạo tổng quan.</span>}
+        {summary?.aiSummary && <div className="grid grid-cols-1 gap-space-md md:grid-cols-3">
+          <div><span className="text-ds-label-sm font-semibold uppercase text-teal-600">Điểm mạnh</span><ul className="m-0 list-disc pl-5 text-ds-body-sm text-slate-600">{summary.aiSummary.strengths.map((x) => <li key={x}>{x}</li>)}</ul></div>
+          <div><span className="text-ds-label-sm font-semibold uppercase text-error">Khoảng trống</span><ul className="m-0 list-disc pl-5 text-ds-body-sm text-slate-600">{summary.aiSummary.gaps.map((x) => <li key={x}>{x}</li>)}</ul></div>
+          <div><span className="text-ds-label-sm font-semibold uppercase text-slate-600">Bước tiếp theo</span><ul className="m-0 list-disc pl-5 text-ds-body-sm text-slate-600">{summary.aiSummary.nextSteps.map((x) => <li key={`${x.skillName}-${x.subtopicKey}`}>{x.skillName}: {x.reason ?? 'Tiếp tục luyện tập'}</li>)}</ul></div>
+        </div>}
+        {summary?.stats && (summary.stats.bySkill.length > 0 || summary.stats.byArchetype.length > 0) && <div className="grid grid-cols-1 gap-space-md md:grid-cols-2">
+          <div><span className="text-ds-label-sm font-semibold uppercase text-slate-600">Theo kỹ năng</span><div className="mt-1 flex flex-col gap-1">{summary.stats.bySkill.map((item) => <div key={item.skillName} className="flex justify-between gap-2 text-ds-body-sm text-slate-600"><span>{item.skillName}</span><span>{item.avgScore == null ? '—' : item.avgScore.toFixed(1)} · {item.answered ?? 0} câu</span></div>)}</div></div>
+          <div><span className="text-ds-label-sm font-semibold uppercase text-slate-600">Theo dạng câu hỏi</span><div className="mt-1 flex flex-col gap-1">{summary.stats.byArchetype.map((item) => <div key={item.archetype} className="flex justify-between gap-2 text-ds-body-sm text-slate-600"><span>{item.archetype}</span><span>{item.avgScore == null ? '—' : item.avgScore.toFixed(1)} · {item.answered ?? 0} câu</span></div>)}</div></div>
+        </div>}
+      </section>
+
+      <section className={`${CARD} flex flex-col gap-space-md p-space-lg`}>
+        <div className="flex items-center justify-between gap-space-sm border-b border-surface-container-high pb-space-sm">
+          <h2 className="text-ds-headline-md text-slate-900">Lịch sử trả lời</h2>
+          <span className={note}>{studyLog.reduce((sum, topic) => sum + topic.questions.length, 0)} câu</span>
+        </div>
+        {studyLog.length === 0 ? <span className={note}>Chưa có câu trả lời nào trong chương trình.</span> : studyLog.map((topic) => <div key={topic.topicId} className="flex flex-col gap-space-xs">
+          <div className="flex flex-wrap items-center gap-space-xs"><strong className="text-ds-body-md text-slate-900">{topic.title}</strong>{topic.skillName && <span className="text-ds-label-sm text-slate-500">{topic.skillName}</span>}</div>
+          {topic.questions.map((item) => <div key={item.questionId} className="rounded-lg border border-surface-container-high p-space-sm">
+            <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-ds-body-sm text-slate-900">{item.questionText}</span><span className="font-semibold text-primary">{item.score == null ? '—' : item.score.toFixed(1)}</span></div>
+            <span className="text-ds-label-sm text-slate-500">{item.attemptCount ?? 0} lần thử{item.archetype ? ` · ${ARCHETYPE_LABELS[item.archetype]}` : ''}</span>
+          </div>)}
+        </div>)}
+      </section>
     </div>
   );
 };

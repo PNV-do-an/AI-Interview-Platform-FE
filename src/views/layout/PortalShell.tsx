@@ -73,9 +73,9 @@ const PortalShell: React.FC<PortalShellProps> = ({
             </span>
           </Link>
 
-          <nav className="hidden min-w-0 items-center gap-1 overflow-x-auto rounded-2xl border border-[#28212e]/10 bg-[#fffdf7]/65 p-1 lg:flex" aria-label="Điều hướng không gian làm việc">
+          <nav className="hidden min-w-0 items-center gap-1.5 overflow-x-auto rounded-2xl border border-[#28212e]/10 bg-[#fffdf7]/65 p-1.5 lg:flex" aria-label="Điều hướng không gian làm việc">
             {navItems.map((item, index) => (
-              <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold no-underline transition ${isActive ? 'bg-[#604273] text-[#fffdf7]' : 'text-[#6f6675] hover:bg-[#fffdf7] hover:text-[#28212e]'}`}>
+              <NavLink key={item.to} to={item.to} end={item.end} className={({ isActive }) => `inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-sm font-bold no-underline transition ${isActive ? 'bg-[#604273] text-[#fffdf7] shadow-sm' : 'text-[#6f6675] hover:bg-[#fffdf7] hover:text-[#28212e]'}`}>
                 <span className="font-mono text-[9px] opacity-60">0{index + 1}</span>{item.label}
               </NavLink>
             ))}
