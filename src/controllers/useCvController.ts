@@ -66,7 +66,17 @@ export const useCvController = () => {
       setSuccessMsg(res.data.message || 'Phân tích CV thành công');
       return res.data.data ?? null;
     } catch (e: any) {
-      setError(e.response?.data?.message || 'Tải CV lên thất bại');
+      const responseData = e?.response?.data;
+      setError(
+        responseData?.message
+          || responseData?.detail
+          || responseData?.error
+          || (e?.code === 'ECONNABORTED'
+            ? 'Phân tích CV mất quá nhiều thời gian. Vui lòng thử lại.'
+            : null)
+          || e?.message
+          || 'Tải CV lên thất bại'
+      );
       return null;
     } finally {
       setLoading(false);
