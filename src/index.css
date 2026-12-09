@@ -4,21 +4,21 @@
 
 :root {
   color-scheme: light;
-  --primary: #604273;
-  --primary-rgb: 96 66 115;
-  --primary-hover: #492f59;
-  --primary-container: #604273;
-  --acid: #d5ef6c;
-  --acid-rgb: 213 239 108;
-  --coral: #ee795f;
-  --paper: #fffdf7;
-  --canvas: #f3efe6;
-  --canvas-soft: #ebe5d9;
-  --canvas-raised: #e2d9cc;
-  --ink: #28212e;
-  --muted: #6f6675;
-  --line: #d9d0c3;
-  --lilac: #e9dff0;
+  --primary: #17667a;
+  --primary-rgb: 23 102 122;
+  --primary-hover: #104d5d;
+  --primary-container: #17667a;
+  --acid: #80dbe4;
+  --acid-rgb: 128 219 228;
+  --coral: #247d91;
+  --paper: #ffffff;
+  --canvas: #f1f5f6;
+  --canvas-soft: #e4edef;
+  --canvas-raised: #d6e3e6;
+  --ink: #102431;
+  --muted: #526a75;
+  --line: #cad9de;
+  --lilac: #dceef0;
 
   --ds-secondary-teal: var(--acid);
   --ds-on-secondary-teal: #30351f;

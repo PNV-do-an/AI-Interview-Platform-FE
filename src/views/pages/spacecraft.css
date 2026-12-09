@@ -1,0 +1,78 @@
+:root {
+  --mission-space: #07131d;
+  --mission-panel: #102431;
+  --mission-line: #304451;
+  --mission-light: #f0f6f7;
+  --mission-muted: #a7bac3;
+  --mission-accent: #80dbe4;
+}
+.mission-container { width: min(100% - 48px, 1240px); margin-inline: auto; }
+.mission-shell { background: var(--canvas); }
+.mission-skip { position: fixed; top: -100px; left: 16px; z-index: 100; padding: 12px; color: var(--mission-space); background: var(--mission-accent); }
+.mission-skip:focus { top: 16px; }
+.mission-header { position: sticky; top: 0; z-index: 50; background: var(--mission-space); color: var(--mission-light); border-bottom: 1px solid var(--mission-line); }
+.mission-header-inner { min-height: 76px; display: flex; align-items: center; justify-content: space-between; gap: 24px; }
+.mission-brand { display: inline-flex; align-items: center; gap: 10px; color: var(--mission-light); text-decoration: none; font-size: 13px; font-weight: 700; letter-spacing: .1em; line-height: 1.2; white-space: nowrap; }
+.mission-brand small { display: block; margin-top: 5px; font-family: 'JetBrains Mono', monospace; font-size: 9px; font-weight: 400; letter-spacing: .15em; color: var(--mission-muted); }
+.mission-brand-mark { display: flex; align-items: center; justify-content: center; width: 39px; height: 39px; border: 1px solid var(--mission-line); border-radius: 8px; background: var(--mission-panel); }
+.mission-nav { display: flex; align-items: center; gap: 30px; }
+.mission-nav a, .mission-login { color: var(--mission-muted); font-size: 13px; font-weight: 600; text-decoration: none; transition: color .2s; }
+.mission-nav a:hover, .mission-nav a.active, .mission-login:hover { color: var(--mission-light); }
+.mission-header-actions { display: flex; align-items: center; gap: 24px; }
+.mission-header-cta { display: inline-flex; justify-content: center; align-items: center; gap: 18px; padding: 12px 16px; border-radius: 4px; background: var(--mission-accent); color: var(--mission-space); font-size: 13px; font-weight: 700; text-decoration: none; }
+.mission-menu-button { display: none; width: 42px; height: 42px; align-items: center; justify-content: center; border: 1px solid var(--mission-line); border-radius: 4px; color: var(--mission-light); background: var(--mission-panel); }
+.mission-mobile-menu { border-top: 1px solid var(--mission-line); padding: 16px 24px 24px; background: var(--mission-space); }
+.mission-mobile-menu nav { display: flex; flex-direction: column; gap: 4px; }
+.mission-mobile-menu nav > a:not(.mission-header-cta) { padding: 12px; color: var(--mission-muted); text-decoration: none; font-weight: 600; }
+.mission-mobile-menu nav > a.active { color: var(--mission-accent); }
+.mission-footer { background: var(--mission-space); color: var(--mission-light); border-top: 1px solid var(--mission-line); }
+.mission-footer-grid { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 48px; padding-block: 64px; }
+.mission-footer-grid p { max-width: 290px; margin-top: 20px; color: var(--mission-muted); font-size: 14px; line-height: 1.7; }
+.mission-footer-grid h2 { margin: 0 0 20px; color: var(--mission-accent); font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .14em; }
+.mission-footer-grid > div > a:not(.mission-brand) { display: block; margin-top: 13px; color: var(--mission-muted); font-size: 14px; text-decoration: none; }
+.mission-footer-grid a:hover { color: var(--mission-light); }
+.mission-footer-bottom { display: flex; justify-content: space-between; gap: 16px; border-top: 1px solid var(--mission-line); padding-block: 20px; color: var(--mission-muted); font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .08em; }
+.mission-home { background: var(--mission-space); color: var(--mission-light); overflow: hidden; }
+.mission-hero { position: relative; min-height: 680px; display: flex; flex-direction: column; justify-content: space-between; }
+.mission-hero-image { position: absolute; inset: 0; background-image: linear-gradient(90deg, #07131d 5%, rgba(7,19,29,.92) 31%, rgba(7,19,29,.28) 75%), linear-gradient(0deg, #07131d 0%, transparent 32%), var(--mission-hero-image); background-size: cover; background-position: center; }
+.mission-hero-content { position: relative; z-index: 1; padding-top: 125px; padding-bottom: 80px; }
+.mission-eyebrow, .mission-kicker { display: flex; align-items: center; gap: 10px; color: var(--mission-accent); font-family: 'JetBrains Mono', monospace; font-size: 10px; font-weight: 600; letter-spacing: .15em; line-height: 1.6; }
+.mission-status-dot, .mission-kicker span { width: 7px; height: 7px; flex: none; background: var(--mission-accent); border-radius: 50%; }
+.mission-hero h1 { margin: 26px 0 0; max-width: 720px; font-size: clamp(42px, 5.1vw, 72px); font-weight: 600; line-height: 1.08; letter-spacing: -.055em; text-wrap: balance; }
+.mission-hero h1 span { color: var(--mission-accent); }
+.mission-hero-content > p { max-width: 540px; margin: 25px 0 0; color: var(--mission-muted); font-size: 17px; line-height: 1.75; }
+.mission-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 34px; }
+.mission-button { display: inline-flex; min-height: 52px; align-items: center; justify-content: center; gap: 14px; padding: 0 20px; border: 1px solid transparent; border-radius: 4px; font-size: 14px; font-weight: 700; text-decoration: none; transition: background .2s, border-color .2s; }
+.mission-button .material-symbols-outlined { font-size: 20px; }
+.mission-button-primary { color: var(--mission-space); background: var(--mission-accent); }
+.mission-button-primary:hover, .mission-header-cta:hover { background: var(--mission-light); color: var(--mission-space); }
+.mission-button-outline { border-color: var(--mission-line); color: var(--mission-light); background: rgba(7,19,29,.55); }
+.mission-button-outline:hover { border-color: var(--mission-accent); }
+.mission-hero-note { display: flex; align-items: center; gap: 10px; margin-top: 42px; color: var(--mission-muted); font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: .1em; }
+.mission-hero-note .material-symbols-outlined { color: var(--mission-accent); font-size: 18px; }
+.mission-hero-bottom { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-block: 20px; border-top: 1px solid var(--mission-line); color: var(--mission-muted); font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: .12em; }
+.mission-hero-bottom span:last-child { display: flex; align-items: center; gap: 12px; }
+.mission-hero-bottom .material-symbols-outlined { color: var(--mission-accent); font-size: 16px; }
+.mission-section { padding-block: 110px; }
+.mission-section-heading { display: flex; align-items: end; justify-content: space-between; gap: 32px; }
+.mission-section-heading h2, .mission-final h2 { margin: 19px 0 0; font-size: clamp(32px, 4vw, 50px); line-height: 1.12; letter-spacing: -.045em; font-weight: 600; }
+.mission-section-heading > p { max-width: 360px; margin: 0; color: var(--mission-muted); font-size: 15px; line-height: 1.7; }
+.mission-services { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-top: 46px; }
+.mission-service { display: flex; min-height: 280px; flex-direction: column; padding: 28px; border: 1px solid var(--mission-line); background: var(--mission-panel); }
+.mission-service-top { display: flex; align-items: center; justify-content: space-between; gap: 15px; color: var(--mission-muted); font-family: 'JetBrains Mono', monospace; font-size: 9px; letter-spacing: .1em; }
+.mission-service-icon { display: flex; width: 44px; height: 44px; align-items: center; justify-content: center; border: 1px solid var(--mission-line); color: var(--mission-accent); }
+.mission-service h3, .mission-step h3 { margin: 32px 0 0; font-size: 20px; font-weight: 600; letter-spacing: -.02em; }
+.mission-service p, .mission-step p { margin: 12px 0 0; color: var(--mission-muted); font-size: 14px; line-height: 1.7; }
+.mission-service a { display: flex; align-items: center; gap: 8px; margin-top: auto; padding-top: 26px; color: var(--mission-accent); font-size: 13px; font-weight: 700; text-decoration: none; }
+.mission-service a:hover { color: var(--mission-light); }
+.mission-service a .material-symbols-outlined { font-size: 17px; }
+.mission-journey { padding-block: 100px; border-block: 1px solid var(--mission-line); background: var(--mission-panel); }
+.mission-steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; margin-top: 52px; }
+.mission-step { border-top: 1px solid var(--mission-line); padding-top: 22px; }
+.mission-step > span { color: var(--mission-accent); font-family: 'JetBrains Mono', monospace; font-size: 12px; }
+.mission-step h3 { margin-top: 22px; }
+.mission-final-wrap { padding-block: 100px; }
+.mission-final { display: flex; align-items: end; justify-content: space-between; gap: 30px; padding: 56px; border: 1px solid var(--mission-line); background: var(--mission-panel); }
+.mission-final p:not(.mission-kicker) { margin: 20px 0 0; color: var(--mission-muted); font-size: 15px; line-height: 1.6; }
+@media (max-width: 1023px) { .mission-nav, .mission-header-actions { display: none; } .mission-menu-button { display: flex; } }
+@media (max-width: 767px) { .mission-container { width: min(100% - 36px, 1240px); } .mission-header-inner { min-height: 68px; } .mission-hero { min-height: 690px; } .mission-hero-image { background-image: linear-gradient(90deg, rgba(7,19,29,.94), rgba(7,19,29,.55)), linear-gradient(0deg, #07131d, transparent 45%), var(--mission-hero-image); background-position: 62% center; } .mission-hero-content { padding-top: 100px; } .mission-hero h1 { font-size: clamp(39px, 10vw, 58px); } .mission-hero-content > p { font-size: 16px; } .mission-hero-bottom span:last-child { display: none; } .mission-section, .mission-journey { padding-block: 76px; } .mission-section-heading { align-items: start; flex-direction: column; gap: 20px; } .mission-services, .mission-steps { grid-template-columns: 1fr; } .mission-service { min-height: 250px; } .mission-steps { gap: 28px; } .mission-final-wrap { padding-block: 76px; } .mission-final { align-items: start; flex-direction: column; padding: 30px; } .mission-footer-grid { grid-template-columns: repeat(2, 1fr); gap: 36px; } .mission-footer-grid > div:first-child { grid-column: 1 / -1; } .mission-footer-bottom { flex-direction: column; } }
