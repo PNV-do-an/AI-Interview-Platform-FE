@@ -359,7 +359,7 @@ const AdminUserManagementPage: React.FC = () => {
       <div className="bg-surface-container-lowest rounded-xl shadow-sm overflow-hidden flex flex-col">
         <div className="p-space-lg flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-space-md">
           <form
-            className="relative flex-1 min-w-[280px]"
+            className="relative min-w-0 basis-full flex-1 sm:min-w-[240px] sm:basis-auto"
             onSubmit={(e) => { e.preventDefault(); load(0); }}
           >
             <span className={`${ICON} absolute left-3 top-1/2 -translate-y-1/2 text-outline-strong text-[20px] pointer-events-none`}>search</span>
@@ -418,10 +418,10 @@ const AdminUserManagementPage: React.FC = () => {
           />
         ) : (
           <div className="w-full overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-surface-container-low">
-                  <th className={`${TR_CLASS} w-12 text-center`}>
+            <table role="table" className="responsive-records w-full text-left border-collapse">
+              <thead role="rowgroup">
+                <tr role="row" className="bg-surface-container-low">
+                  <th role="columnheader" className={`${TR_CLASS} w-12 text-center`}>
                     <input
                       type="checkbox"
                       aria-label="Chọn tất cả tài khoản trong trang"
@@ -442,23 +442,23 @@ const AdminUserManagementPage: React.FC = () => {
                     onClick={() => setSort((s) => ({ key: 'name', dir: s.key === 'name' && s.dir === 'desc' ? 'asc' : 'desc' }))}
                     className="min-w-[240px]"
                   />
-                  <th className={`${TR_CLASS} min-w-[190px]`}>Vai trò</th>
-                  <th className={`${TR_CLASS} min-w-[130px]`}>Trạng thái</th>
+                  <th role="columnheader" className={`${TR_CLASS} min-w-[190px]`}>Vai trò</th>
+                  <th role="columnheader" className={`${TR_CLASS} min-w-[130px]`}>Trạng thái</th>
                   <SortableTh
                     label="Ngày tạo"
                     dir={sort.key === 'createdAt' ? sort.dir : null}
                     onClick={() => setSort((s) => ({ key: 'createdAt', dir: s.key === 'createdAt' && s.dir === 'desc' ? 'asc' : 'desc' }))}
                     className="min-w-[120px]"
                   />
-                  <th className={`${TR_CLASS} text-right min-w-[100px]`}>Hành động</th>
+                  <th role="columnheader" className={`${TR_CLASS} text-right min-w-[100px]`}>Hành động</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-surface-container-low">
+              <tbody role="rowgroup" className="divide-y divide-surface-container-low">
                 {rows.map((u) => {
                   const locked = u.status === 'LOCKED';
                   return (
-                    <tr key={u.id} className="bg-surface-container-lowest/80 hover:bg-surface-container-low/60 transition-colors">
-                      <td className={`${TD_CLASS} w-12 text-center`}>
+                    <tr role="row" key={u.id} className="bg-surface-container-lowest/80 hover:bg-surface-container-low/60 transition-colors">
+                      <td role="cell" className={`${TD_CLASS} w-12 text-center`}><span className="record-label" aria-hidden="true">Chọn người dùng</span>
                         <input
                           type="checkbox"
                           aria-label={`Chọn ${u.email}`}
@@ -468,10 +468,10 @@ const AdminUserManagementPage: React.FC = () => {
                           onChange={() => toggleRow(u.id)}
                         />
                       </td>
-                      <td className={`${TD_CLASS} font-mono font-semibold text-primary whitespace-nowrap`}>
+                      <td role="cell" className={`${TD_CLASS} font-mono font-semibold text-primary whitespace-nowrap`}><span className="record-label" aria-hidden="true">ID</span>
                         {`#U${String(u.id).padStart(4, '0')}`}
                       </td>
-                      <td className={TD_CLASS}>
+                      <td role="cell" className={TD_CLASS}>
                         <div className="flex items-center gap-space-sm">
                           <div className={`w-10 h-10 rounded-full flex items-center justify-center font-semibold text-[14px] shadow-sm shrink-0 ${
                             locked ? 'bg-error-container text-error' : 'bg-primary-fixed text-primary'
@@ -485,20 +485,20 @@ const AdminUserManagementPage: React.FC = () => {
                           </div>
                         </div>
                       </td>
-                      <td className={TD_CLASS}>
+                      <td role="cell" className={TD_CLASS}><span className="record-label" aria-hidden="true">Vai trò</span>
                         <span className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-ds-label-sm font-bold whitespace-nowrap ${ROLE_CHIP[u.role] ?? ROLE_CHIP.ROLE_USER}`}>
                           <span className={`${ICON} text-[14px]`}>{ROLE_ICON[u.role] ?? 'shield'}</span>
                           {ROLE_VN[u.role] ?? u.role}
                         </span>
                       </td>
-                      <td className={TD_CLASS}>
+                      <td role="cell" className={TD_CLASS}><span className="record-label" aria-hidden="true">Trạng thái</span>
                         <StatusChip status={u.pendingVerification && u.status === 'INACTIVE' ? 'PENDING' : u.status} />
                       </td>
-                      <td className={`${TD_CLASS} text-ds-body-sm text-on-surface-variant whitespace-nowrap`}>
+                      <td role="cell" className={`${TD_CLASS} text-ds-body-sm text-on-surface-variant whitespace-nowrap`}><span className="record-label" aria-hidden="true">Ngày tạo</span>
                         {fmtServer(u.createdAt, 'date')}
                       </td>
-                      <td className={`${TD_CLASS} text-right`}>
-                        <div className="flex items-center justify-end gap-1">
+                      <td role="cell" className={`${TD_CLASS} text-right`}>
+                        <div className="flex flex-wrap items-center justify-start gap-2 [&>button]:min-h-11 [&>button]:min-w-11 lg:justify-end lg:gap-1 lg:[&>button]:min-h-0 lg:[&>button]:min-w-0">
                           <button
                             type="button"
                             aria-label="Xem chi tiết"
@@ -755,7 +755,7 @@ const SortableTh: React.FC<{
   onClick: () => void;
   className?: string;
 }> = ({ label, dir, onClick, className = '' }) => (
-  <th className={`${TR_CLASS} p-0 ${className}`}>
+  <th role="columnheader" className={`${TR_CLASS} p-0 ${className}`}>
     <button
       type="button"
       onClick={onClick}

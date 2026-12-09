@@ -147,43 +147,43 @@ const MyOrdersPage: React.FC = () => {
       {!loading && orders.length > 0 && (
         <section className={`${CARD} overflow-hidden`}>
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[800px] border-collapse text-left text-sm">
-              <thead>
-                <tr className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                  <th className="px-5 py-3 font-semibold">Gói dịch vụ</th>
-                  <th className="px-5 py-3 font-semibold">Mã đơn</th>
-                  <th className="px-5 py-3 font-semibold">Số tiền</th>
-                  <th className="px-5 py-3 font-semibold">Phương thức</th>
-                  <th className="px-5 py-3 font-semibold">Trạng thái</th>
-                  <th className="px-5 py-3 font-semibold">Thời gian</th>
-                  <th className="px-5 py-3 text-right font-semibold">Thao tác</th>
+            <table role="table" className="responsive-records w-full border-collapse text-left text-sm">
+              <thead role="rowgroup">
+                <tr role="row" className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                  <th role="columnheader" className="px-5 py-3 font-semibold">Gói dịch vụ</th>
+                  <th role="columnheader" className="px-5 py-3 font-semibold">Mã đơn</th>
+                  <th role="columnheader" className="px-5 py-3 font-semibold">Số tiền</th>
+                  <th role="columnheader" className="px-5 py-3 font-semibold">Phương thức</th>
+                  <th role="columnheader" className="px-5 py-3 font-semibold">Trạng thái</th>
+                  <th role="columnheader" className="px-5 py-3 font-semibold">Thời gian</th>
+                  <th role="columnheader" className="px-5 py-3 text-right font-semibold">Thao tác</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {orders.map((order) => (
-                  <tr key={order.id} className="border-t border-slate-100 transition-colors hover:bg-slate-50/70">
-                    <td className="px-5 py-3 font-medium text-slate-900">{order.packageName}</td>
-                    <td className="px-5 py-3 font-mono text-xs font-semibold text-slate-700">{order.orderCode}</td>
-                    <td className="px-5 py-3 font-semibold text-slate-900 whitespace-nowrap">{formatVnd(order.amount)}</td>
-                    <td className="px-5 py-3 whitespace-nowrap text-xs text-slate-500">
+                  <tr role="row" key={order.id} className="border-t border-slate-100 transition-colors hover:bg-slate-50/70">
+                    <td role="cell" className="px-5 py-3 font-medium text-slate-900">{order.packageName}</td>
+                    <td role="cell" className="px-5 py-3 font-mono text-xs font-semibold text-slate-700"><span className="record-label" aria-hidden="true">Mã đơn</span>{order.orderCode}</td>
+                    <td role="cell" className="px-5 py-3 font-semibold text-slate-900 whitespace-nowrap"><span className="record-label" aria-hidden="true">Số tiền</span>{formatVnd(order.amount)}</td>
+                    <td role="cell" className="px-5 py-3 whitespace-nowrap text-xs text-slate-500"><span className="record-label" aria-hidden="true">Phương thức</span>
                       {PAYMENT_METHOD_LABELS[order.paymentMethod || ''] || order.paymentMethod || '—'}
                     </td>
-                    <td className="px-5 py-3">
+                    <td role="cell" className="px-5 py-3"><span className="record-label" aria-hidden="true">Trạng thái</span>
                       <span className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusTone[order.status]}`}>
                         {ORDER_STATUS_LABELS[order.status]}
                       </span>
                     </td>
-                    <td className="px-5 py-3 text-xs text-slate-500">
+                    <td role="cell" className="px-5 py-3 text-xs text-slate-500"><span className="record-label" aria-hidden="true">Thời gian</span>
                       <div>Tạo lúc: {new Date(order.createdAt).toLocaleString('vi-VN')}</div>
                       {order.paidAt && <div className="mt-0.5">Đã thanh toán: {new Date(order.paidAt).toLocaleString('vi-VN')}</div>}
                     </td>
-                    <td className="px-5 py-3 text-right">
+                    <td role="cell" className="px-5 py-3 text-right">
                       {order.status === 'PENDING' ? (
                         <div className="inline-flex items-center gap-2">
-                          <button onClick={() => handlePay(order.id)} disabled={payingId === order.id} className="rounded-lg bg-indigo-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-60">
+                          <button onClick={() => handlePay(order.id)} disabled={payingId === order.id} className="min-h-11 rounded-lg bg-indigo-600 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:opacity-60 lg:min-h-0">
                             {payingId === order.id ? 'Đang mở payOS...' : 'Thanh toán'}
                           </button>
-                          <button onClick={() => setCancelId(order.id)} className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-60">
+                          <button onClick={() => setCancelId(order.id)} className="min-h-11 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-100 disabled:opacity-60 lg:min-h-0">
                             Huỷ
                           </button>
                         </div>
