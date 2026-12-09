@@ -9,10 +9,24 @@ const services = [
   { icon: 'travel_explore', code: 'CAREER MODULE', title: 'Khám phá cơ hội phù hợp', description: 'Tìm kiếm công việc và tiến gần hơn đến mục tiêu nghề nghiệp tiếp theo.', to: '/opportunities', action: 'Tìm cơ hội việc làm' },
 ];
 
+function SolarSystem() {
+  return (
+    <div className="mission-solar-system" aria-hidden="true">
+      <img className="mission-earth" src="/images/cartoon-earth.png" alt="" />
+      <div className="mission-orbit mission-orbit-one"><span className="mission-planet mission-planet-one" /></div>
+      <div className="mission-orbit mission-orbit-two"><span className="mission-planet mission-planet-two" /></div>
+      <div className="mission-orbit mission-orbit-three"><span className="mission-planet mission-planet-three" /></div>
+      <span className="mission-spark mission-spark-one">✦</span>
+      <span className="mission-spark mission-spark-two">✦</span>
+      <span className="mission-spark mission-spark-three">✦</span>
+      <span className="mission-solar-label">VŨ TRỤ CƠ HỘI<br /><strong>ĐANG CHỜ BẠN!</strong></span>
+    </div>
+  );
+}
+
 function LandingHero() {
   return (
     <section className="mission-hero">
-      <div className="mission-hero-image" aria-hidden="true" style={{ '--mission-hero-image': "url('/images/mission-control.png')" } as React.CSSProperties} />
       <div className="mission-hero-content mission-container">
         <div className="mission-eyebrow"><span className="mission-status-dot" /> NỀN TẢNG PHÁT TRIỂN SỰ NGHIỆP CÙNG AI</div>
         <h1>Chuẩn bị vững vàng.<br /><span>Chinh phục cơ hội.</span></h1>
@@ -23,6 +37,7 @@ function LandingHero() {
         </div>
         <div className="mission-hero-note"><span className="material-symbols-outlined" aria-hidden="true">verified_user</span> TỰ TIN HƠN TRONG MỖI CUỘC PHỎNG VẤN</div>
       </div>
+      <SolarSystem />
       <div className="mission-hero-bottom mission-container" aria-hidden="true"><span>AI INTERVIEW / CAREER PLATFORM</span><span>ĐỊNH HƯỚNG TƯƠNG LAI CỦA BẠN <span className="material-symbols-outlined">south</span></span></div>
     </section>
   );
