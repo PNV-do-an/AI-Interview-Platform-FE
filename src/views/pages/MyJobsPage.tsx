@@ -181,7 +181,7 @@ const MyJobsPage: React.FC = () => {
     }
   };
 
-  const rowButtonClass = `${buttonClass('ghost')} h-8 px-2 text-label-sm`;
+  const rowButtonClass = `${buttonClass('ghost')} min-h-11 px-2 text-label-sm lg:min-h-0`;
 
   return (
     <div className="flex flex-col gap-4">
@@ -303,23 +303,23 @@ const MyJobsPage: React.FC = () => {
       ) : (
         <div className="flex flex-col overflow-hidden rounded-xl bg-white shadow-sm">
           <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left">
-              <thead>
-                <tr className="bg-slate-50 font-label-md text-label-md text-slate-900-variant">
-                  <th className="px-4 py-3 font-semibold">TiÃªu Ä‘á» vá»‹ trÃ­ &amp; CÃ´ng ty</th>
-                  <th className="px-3 py-3 font-semibold">Äá»‹a Ä‘iá»ƒm &amp; Má»©c lÆ°Æ¡ng</th>
-                  <th className="px-3 py-3 font-semibold">NgÃ y táº¡o</th>
-                  <th className="px-3 py-3 font-semibold">Kiá»ƒm duyá»‡t</th>
-                  <th className="px-4 py-3 text-right font-semibold">HÃ nh Ä‘á»™ng</th>
+            <table role="table" className="responsive-records w-full border-collapse text-left">
+              <thead role="rowgroup">
+                <tr role="row" className="bg-slate-50 font-label-md text-label-md text-slate-900-variant">
+                  <th role="columnheader" className="px-4 py-3 font-semibold">TiÃªu Ä‘á» vá»‹ trÃ­ &amp; CÃ´ng ty</th>
+                  <th role="columnheader" className="px-3 py-3 font-semibold">Äá»‹a Ä‘iá»ƒm &amp; Má»©c lÆ°Æ¡ng</th>
+                  <th role="columnheader" className="px-3 py-3 font-semibold">NgÃ y táº¡o</th>
+                  <th role="columnheader" className="px-3 py-3 font-semibold">Kiá»ƒm duyá»‡t</th>
+                  <th role="columnheader" className="px-4 py-3 text-right font-semibold">HÃ nh Ä‘á»™ng</th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {visibleJobs.map((job) => {
                   const reviewNote = job.status === 'DRAFT' ? reviewNotes[job.id] : undefined;
                   const inPipeline = job.status === 'OPEN' || job.status === 'CLOSED';
                   return (
-                    <tr key={job.id} className="hover:bg-slate-50/60">
-                      <td className={tdClass}>
+                    <tr role="row" key={job.id} className="hover:bg-slate-50/60">
+                      <td role="cell" className={tdClass}>
                         <div className="flex flex-col gap-0.5">
                           <Link
                             to={`/jobs/${job.id}`}
@@ -330,16 +330,16 @@ const MyJobsPage: React.FC = () => {
                           <span className="text-body-sm text-slate-900-variant">{job.companyName}</span>
                         </div>
                       </td>
-                      <td className={tdClass}>
+                      <td role="cell" className={tdClass}><span className="record-label" aria-hidden="true">Địa điểm và mức lương</span>
                         <div className="flex flex-col gap-0.5">
                           <span className="text-body-sm text-slate-900">{job.location || 'â€”'}</span>
                           <span className="text-body-sm text-slate-900-variant">{job.salaryRange || 'ChÆ°a ghi má»©c lÆ°Æ¡ng'}</span>
                         </div>
                       </td>
-                      <td className={tdClass}>
+                      <td role="cell" className={tdClass}><span className="record-label" aria-hidden="true">Ngày tạo</span>
                         <span className="text-body-sm text-slate-900-variant">{formatJobDate(job.createdAt)}</span>
                       </td>
-                      <td className={tdClass}>
+                      <td role="cell" className={tdClass}><span className="record-label" aria-hidden="true">Kiểm duyệt</span>
                         <div className="flex flex-col items-start gap-1">
                           <StatusBadge status={job.status} label={JOB_STATUS_LABELS[job.status]} />
                           {reviewNote && (
@@ -350,7 +350,7 @@ const MyJobsPage: React.FC = () => {
                           )}
                         </div>
                       </td>
-                      <td className={tdClass}>
+                      <td role="cell" className={tdClass}>
                         <div className="flex flex-wrap items-center justify-end gap-1">
                           <Link to={`/jobs/${job.id}`} className={`${rowButtonClass} no-underline`}>Xem</Link>
                           {job.status !== 'PENDING_APPROVAL' && (

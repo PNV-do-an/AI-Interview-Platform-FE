@@ -46,14 +46,13 @@ const PublicShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
           </Link>
 
           <nav className="public-nav hidden items-center gap-1 rounded-2xl border border-[#28212e]/10 bg-[#fffdf7]/65 p-1 lg:flex" aria-label="Điều hướng chính">
-            {NAV_ITEMS.map((item, index) => (
+            {NAV_ITEMS.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
                 end={item.to === '/'}
                 className={({ isActive }) => `public-nav-link inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold no-underline ${isActive ? 'bg-[#fffdf7] text-[#28212e] shadow-sm' : ''}`}
               >
-                <span className="font-mono text-[9px] opacity-50">0{index + 1}</span>
                 {item.label}
               </NavLink>
             ))}
@@ -79,16 +78,16 @@ const PublicShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         </div>
 
         {menuOpen && (
-          <div id="public-mobile-menu" className="border-t border-[#28212e]/10 bg-[#f3efe6] px-4 pb-5 pt-3 shadow-lg lg:hidden">
+          <div id="public-mobile-menu" className="max-h-[calc(100dvh-72px)] overflow-y-auto border-t border-[#28212e]/10 bg-[#f3efe6] px-4 pb-5 pt-3 shadow-lg lg:hidden">
             <nav className="mx-auto flex max-w-7xl flex-col gap-1" aria-label="Điều hướng điện thoại">
-              {NAV_ITEMS.map((item, index) => (
+              {NAV_ITEMS.map((item) => (
                 <NavLink
                   key={item.to}
                   to={item.to}
                   end={item.to === '/'}
                   className={({ isActive }) => `flex min-h-12 items-center gap-3 rounded-xl px-3 text-sm font-semibold no-underline ${isActive ? 'bg-[#e9dff0] text-[#4f3569]' : 'text-[#28212e]'}`}
                 >
-                  <span className="font-mono text-xs text-[#ee795f]">0{index + 1}</span>{item.label}
+                  {item.label}
                 </NavLink>
               ))}
               <div className="mt-2 grid grid-cols-2 gap-2 border-t border-[#28212e]/10 pt-3 sm:hidden">

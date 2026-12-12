@@ -212,8 +212,8 @@ const PaymentResultPage: React.FC = () => {
       </section>
 
       <section className={`${CARD} mx-auto w-full max-w-2xl p-6 sm:p-8`}>
-        <div className={`flex flex-col items-center gap-3 rounded-2xl border px-6 py-8 text-center ${TONE_CLASS[content.tone]}`}>
-          <span className={`material-symbols-outlined text-[46px] ${status === 'unknown' || verifying ? 'animate-spin' : ''}`}>
+        <div role="status" aria-atomic="true" className={`flex flex-col items-center gap-3 rounded-2xl border px-6 py-8 text-center ${TONE_CLASS[content.tone]}`}>
+          <span aria-hidden="true" className={`material-symbols-outlined text-[46px] ${status === 'unknown' || verifying ? 'animate-spin' : ''}`}>
             {content.icon}
           </span>
           <h2 className="m-0 text-xl font-bold">{content.title}</h2>
@@ -252,10 +252,11 @@ const PaymentResultPage: React.FC = () => {
             <button
               type="button"
               onClick={() => setVerifyTick((tick) => tick + 1)}
-              className={BTN_SECONDARY}
+              disabled={verifying}
+              className={`${BTN_SECONDARY} min-h-11 disabled:opacity-60`}
             >
               <span className="material-symbols-outlined text-[18px]">refresh</span>
-              Kiểm tra lại giao dịch
+              {verifying ? 'Đang kiểm tra…' : 'Kiểm tra lại giao dịch'}
             </button>
           </div>
         )}

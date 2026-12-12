@@ -1,6 +1,7 @@
 import axios, { AxiosError, InternalAxiosRequestConfig } from 'axios';
 
-const BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8080';
+// Empty means same-origin /api in the Docker image; Nginx proxies it to BE.
+const BASE_URL = process.env.REACT_APP_API_URL ?? '';
 const AUTH_STORAGE_KEYS = ['accessToken', 'refreshToken', 'user', 'rememberMe'];
 
 const clearAuthStorage = () => {
@@ -35,6 +36,13 @@ const processQueue = (error: any, token: string | null = null) => {
 
 httpService.interceptors.request.use(
   (config: InternalAxiosRequestConfig) => {
+    // Let the browser add the multipart boundary instead of serializing
+    // FormData with the shared JSON content type.
+    if (typeof FormData !== 'undefined' && config.data instanceof FormData && config.headers) {
+      delete config.headers['Content-Type'];
+      delete config.headers['content-type'];
+    }
+
     const storage = localStorage.getItem('rememberMe') === 'true' ? localStorage : sessionStorage;
     const token = storage.getItem('accessToken') || localStorage.getItem('accessToken');
     if (token && config.headers) {

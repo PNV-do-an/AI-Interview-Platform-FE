@@ -9,14 +9,13 @@ const GENERATED = '/api/v1/generated-cvs';
 const LETTERS = '/api/v1/cover-letters';
 
 const CvService = {
-  /** Multipart: instance axios đặt Content-Type application/json nên phải override ở đây,
-   *  nếu không axios 1.x biến FormData thành chuỗi JSON và BE báo "not a multipart request".
-   *  Với header multipart/form-data, adapter xhr sẽ bỏ nó và để browser tự gắn boundary. */
+  /** Multipart: interceptor removes the shared JSON header and lets the browser
+   * generate the multipart boundary. */
   uploadCv: (file: File) => {
     const form = new FormData();
     form.append('file', file);
     return httpService.post<ApiResponse<CvParseResponse>>(`${CV}/upload`, form, {
-      headers: { 'Content-Type': 'multipart/form-data' },
+      timeout: 120000,
     });
   },
 

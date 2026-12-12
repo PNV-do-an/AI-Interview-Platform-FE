@@ -291,9 +291,10 @@ export const Pagination: React.FC<{
           type="button"
           onClick={() => onPage(page - 1)}
           disabled={page <= 0}
-          className={adminButton('ghost', 'h-9 px-3 disabled:opacity-40')}
+          aria-label="Trang trước"
+          className={adminButton('ghost', 'min-h-11 min-w-11 justify-center px-3 disabled:opacity-40')}
         >
-          <span className={`${ICON} text-[18px]`}>chevron_left</span>
+          <span className={`${ICON} text-[18px]`} aria-hidden="true">chevron_left</span>
         </button>
         <span className="text-ds-label-md text-on-surface-variant px-2">
           Trang {page + 1} / {pages}
@@ -302,9 +303,10 @@ export const Pagination: React.FC<{
           type="button"
           onClick={() => onPage(page + 1)}
           disabled={page + 1 >= pages}
-          className={adminButton('ghost', 'h-9 px-3 disabled:opacity-40')}
+          aria-label="Trang sau"
+          className={adminButton('ghost', 'min-h-11 min-w-11 justify-center px-3 disabled:opacity-40')}
         >
-          <span className={`${ICON} text-[18px]`}>chevron_right</span>
+          <span className={`${ICON} text-[18px]`} aria-hidden="true">chevron_right</span>
         </button>
       </div>
     </div>

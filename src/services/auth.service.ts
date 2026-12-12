@@ -2,7 +2,9 @@ import httpService from './http.service';
 import axios from 'axios';
 import { ApiResponse, AuthResponse, LoginRequest, PasswordResetResult, RegisterRequest, ResetTokenInfo, SelfProfile, SsoConfig, UserSessionInfo } from '../models/Api.model';
 
-const BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:8080';
+// Docker serves the FE and proxies same-origin /api requests to backend:8080.
+// Standalone/dev builds can still provide an explicit API URL.
+const BASE_URL = process.env.REACT_APP_API_URL ?? '';
 
 // Instance không có auth interceptor — dùng cho các public endpoint
 const publicHttp = axios.create({

@@ -153,28 +153,28 @@ const WithdrawalsPage: React.FC = () => {
           )}
           {!loading && items.length > 0 && (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[640px] border-collapse text-left text-sm">
-                <thead>
-                  <tr className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                    <th className="px-5 py-3 font-semibold">ID</th>
-                    <th className="px-5 py-3 font-semibold">Số tiền</th>
-                    <th className="px-5 py-3 font-semibold">Ngân hàng</th>
-                    <th className="px-5 py-3 font-semibold">Trạng thái</th>
-                    <th className="px-5 py-3 font-semibold">Ngày tạo</th>
+              <table role="table" className="responsive-records w-full border-collapse text-left text-sm">
+                <thead role="rowgroup">
+                  <tr role="row" className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                    <th role="columnheader" className="px-5 py-3 font-semibold">ID</th>
+                    <th role="columnheader" className="px-5 py-3 font-semibold">Số tiền</th>
+                    <th role="columnheader" className="px-5 py-3 font-semibold">Ngân hàng</th>
+                    <th role="columnheader" className="px-5 py-3 font-semibold">Trạng thái</th>
+                    <th role="columnheader" className="px-5 py-3 font-semibold">Ngày tạo</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody role="rowgroup">
                   {items.map((w) => (
-                    <tr key={w.id} className="border-t border-slate-100 transition-colors hover:bg-slate-50/70">
-                      <td className="px-5 py-3 font-mono text-xs font-semibold text-slate-700">#{w.id}</td>
-                      <td className="px-5 py-3 font-semibold text-slate-900">{w.amount.toLocaleString('vi-VN')} ₫</td>
-                      <td className="px-5 py-3 text-slate-600">{w.bankName} - {w.accountNumber}</td>
-                      <td className="px-5 py-3">
+                    <tr role="row" key={w.id} className="border-t border-slate-100 transition-colors hover:bg-slate-50/70">
+                      <td role="cell" className="px-5 py-3 font-mono text-xs font-semibold text-slate-700">#{w.id}</td>
+                      <td role="cell" className="px-5 py-3 font-semibold text-slate-900"><span className="record-label" aria-hidden="true">Số tiền</span>{w.amount.toLocaleString('vi-VN')} ₫</td>
+                      <td role="cell" className="px-5 py-3 text-slate-600"><span className="record-label" aria-hidden="true">Ngân hàng</span>{w.bankName} - {w.accountNumber}</td>
+                      <td role="cell" className="px-5 py-3"><span className="record-label" aria-hidden="true">Trạng thái</span>
                         <span className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-600">
                           {w.status}
                         </span>
                       </td>
-                      <td className="px-5 py-3 text-xs text-slate-500">{w.createdAt}</td>
+                      <td role="cell" className="px-5 py-3 text-xs text-slate-500"><span className="record-label" aria-hidden="true">Ngày tạo</span>{w.createdAt}</td>
                     </tr>
                   ))}
                 </tbody>
