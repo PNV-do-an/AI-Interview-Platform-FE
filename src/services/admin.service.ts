@@ -14,6 +14,7 @@ import {
   AdminQuestionResponse,
   AdminQuestionSetResponse,
   DifficultyLevel,
+  QuestionArchetype,
   QuestionDuplicateResponse,
   QuestionReviewStatus,
   QuestionSetScope,
@@ -290,7 +291,7 @@ const AdminService = {
     targetSize?: number;
     subtopicKey?: string;
     setNames?: string[];
-    archetypes?: string[];
+    archetypes?: QuestionArchetype[];
   }) => httpService.post<ApiResponse<AdminQuestionSetResponse>>(`${BASE}/question-sets`, body),
 
   suggestStudySubtopics: (body: { skillKey: string; language?: string }) =>
