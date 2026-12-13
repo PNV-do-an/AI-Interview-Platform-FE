@@ -1,37 +1,9 @@
-/**
- * Màn "Cài đặt tài khoản & Tùy chọn bảo mật" của ứng viên (mockup Stitch
- * `c_i_t_t_i_kho_n_ng_vi_n`, 2026-10-26) — route /account, shell CandidateLayout.
- *
- * Số/nút thật:
- * - Email + SĐT: GET /api/user/profile (response trần, không bọc ApiResponse). SĐT chỉ đọc vì
- *   luồng tự phục vụ không có request nào sửa SĐT.
- * - Ảnh đại diện: PUT/DELETE /api/user/avatar (data URL). Ảnh chỉ hiện lại trong phiên này vì
- *   GET /api/user/profile không trả trường ảnh — phải tải lại ảnh mới thấy chuỗi.
- * - Đổi mật khẩu: POST /api/user/change-password, 4 rule khớp từng message chặn phía server
- *   (min 8, hoa.thường, số, ký tự đặc biệt đúng dãy @#$%^&+=!).
- * - Phiên đăng nhập: GET/DELETE /api/user/sessions; "Kết thúc phiên này" và "Đăng xuất khỏi các
- *   thiết bị khác" gọi thu hồi thật (không có bulk nên xoá lần lượt từng dòng không phải current).
- *
- * Sao đổi so với mockup (nội dung phải nói đúng hệ quả):
- * - Đổi mật khẩu thu hồi MỌI phiên kể cả máy đang dùng -> không có chữ "vẫn duy trì phiên hiện
- *   tại"; hiện hộp cảnh báo + nút đăng nhập lại.
- * - "Cập nhật 45 ngày trước" cạnh đề mục Đổi mật khẩu: bỏ (không có nguồn số).
- * - Chip "Đã xác minh": suy từ luồng đăng nhập (mở được màn này nghĩa là email đã xác thực);
- *   SĐT không có chip xác minh vì chưa có nguồn.
- * - Session không có tên thành phố/ISP -> hiển thị bản mô tả thiết bị + IP + "hoạt động X trước".
- *
- * Khối giữ nguyên chữ mockup và dán nhãn "Khối demo" (chưa mở trong phiên bản này): điểm an toàn
- * 85%, kênh nhận thông báo, tài khoản liên kết Google/GitHub/LinkedIn, 4 công tắc thông báo,
- * Danger Zone, "Mẹo từ trợ lý AI" (số 40%).
- * 2FA (từ 15/11, BE wave 010): GET /api/v1/auth/2fa cho trạng thái; bật = POST /setup (QR từ
- * otpauthUri) rồi POST /enable (trả 8 mã dự phòng, hiện đúng một lần); tắt = POST /disable nhận
- * OTP 6 số HOẶC mã dự phòng XXXXX-XXXXX. Bật 2FA không thu hồi phiên đang đăng nhập.
- */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+/** Account settings with email-based password reset. */
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
 import AuthService from '../../services/auth.service';
-import ProgramService from '../../services/program.service';
+import PasswordResetAction from '../components/PasswordResetAction';
 import { useAuth } from '../../context/AuthContext';
 import { SelfProfile, UserSessionInfo } from '../../models/Api.model';
 import {
@@ -40,15 +12,6 @@ import {
 } from '../components/adminKit';
 import { CARD, CandidatePageHeader, SOFT } from '../components/candidateKit';
 
-/** 4 rule == 4 message chặn phía server; ký tự đặc biệt đúng dãy @#$%^&+=!. */
-const RULES: { key: string; label: string; test: (v: string) => boolean }[] = [
-  { key: 'len', label: 'Tối thiểu 8 ký tự', test: v => v.length >= 8 },
-  { key: 'case', label: 'Chứa ít nhất một chữ hoa và chữ thường', test: v => /[A-Z]/.test(v) && /[a-z]/.test(v) },
-  { key: 'digit', label: 'Chứa ít nhất một chữ số', test: v => /\d/.test(v) },
-  { key: 'symbol', label: 'Chứa ít nhất một ký tự đặc biệt (@#$%^&+=!)', test: v => /[@#$%^&+=!]/.test(v) },
-];
-
-const STRENGTH_LABEL = ['Rất yếu (0/4)', 'Yếu (1/4)', 'Trung bình (2/4)', 'Khá an toàn (3/4)', 'Mạnh (4/4)'];
 
 const AVATAR_MAX_BYTES = 2 * 1024 * 1024;
 const AVATAR_TYPES = ['image/png', 'image/jpeg', 'image/webp'];
@@ -123,38 +86,6 @@ const Message: React.FC<{ kind: 'success' | 'error'; children: React.ReactNode }
   </p>
 );
 
-const EyeButton: React.FC<{ shown: boolean; onToggle: () => void; label: string }> = ({ shown, onToggle, label }) => (
-  <button
-    type="button"
-    aria-label={label}
-    onClick={onToggle}
-    className="absolute right-3 top-1/2 -translate-y-1/2 border-0 bg-transparent p-0 text-slate-600 hover:text-slate-900"
-  >
-    <span className={`${ICON} text-[18px]`}>{shown ? 'visibility_off' : 'visibility'}</span>
-  </button>
-);
-
-const PwdField: React.FC<{
-  label: string; value: string; onChange: (v: string) => void; placeholder: string;
-  shown: boolean; onToggle: () => void; autoComplete: string;
-}> = ({ label, value, onChange, placeholder, shown, onToggle, autoComplete }) => (
-  <div className="flex flex-col gap-1.5">
-    <label className="text-ds-label-md text-slate-900">{label}</label>
-    <div className="relative">
-      <input
-        type={shown ? 'text' : 'password'}
-        value={value}
-        onChange={e => onChange(e.target.value)}
-        placeholder={placeholder}
-        autoComplete={autoComplete}
-        className={`${adminInputClass} pr-10`}
-      />
-      <EyeButton shown={shown} onToggle={onToggle} label={shown ? 'Ẩn mật khẩu' : 'Hiện mật khẩu'} />
-    </div>
-  </div>
-);
-
-/** Hàng công tắc thông báo (khối demo: trạng thái chỉ nằm trong màn). */
 const ToggleRow: React.FC<{
   title: string; description: string; checked: boolean; onChange: (v: boolean) => void;
   badge?: string; soft?: boolean; icon?: string;
@@ -214,19 +145,12 @@ const CandidateAccountPage: React.FC = () => {
   const [self, setSelf] = useState<SelfProfile | null>(null);
   const [selfLoading, setSelfLoading] = useState(true);
   const [selfError, setSelfError] = useState('');
-  const [profileUpdatedAt, setProfileUpdatedAt] = useState<string | null>(null);
 
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [avatarBusy, setAvatarBusy] = useState(false);
   const [avatarMsg, setAvatarMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
   const avatarInput = useRef<HTMLInputElement>(null);
 
-  const [currentPwd, setCurrentPwd] = useState('');
-  const [newPwd, setNewPwd] = useState('');
-  const [confirmPwd, setConfirmPwd] = useState('');
-  const [reveal, setReveal] = useState({ current: false, fresh: false, confirm: false });
-  const [changing, setChanging] = useState(false);
-  const [pwdMsg, setPwdMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
 
   const [sessions, setSessions] = useState<UserSessionInfo[]>([]);
   const [sessionsLoading, setSessionsLoading] = useState(true);
@@ -288,37 +212,10 @@ const CandidateAccountPage: React.FC = () => {
     void loadSelf();
     void loadSessions();
     void loadTwoFa();
-    ProgramService.getMyProfile()
-      .then(res => { if (alive.current) setProfileUpdatedAt(res.data.data?.updatedAt ?? null); })
-      .catch(() => { /* hồ sơ CV không chặn được màn cài đặt */ });
   }, [loadSelf, loadSessions, loadTwoFa]);
 
-  const passed = useMemo(() => RULES.filter(r => r.test(newPwd)).length, [newPwd]);
-  const match = newPwd.length > 0 && newPwd === confirmPwd;
-  const pwdBlocked = changing || currentPwd.length === 0 || passed < 4 || !match;
   const otherSessions = sessions.filter(s => !s.current);
 
-  const submitPassword = useCallback(async () => {
-    if (pwdBlocked) return;
-    setChanging(true);
-    setPwdMsg(null);
-    try {
-      const res = await AuthService.changePassword({ currentPassword: currentPwd, newPassword: newPwd });
-      if (!alive.current) return;
-      setCurrentPwd('');
-      setNewPwd('');
-      setConfirmPwd('');
-      setPwdMsg({
-        kind: 'success',
-        text: res.data.message ?? 'Đổi mật khẩu thành công. Mọi phiên đăng nhập cũ đã bị thu hồi, hãy đăng nhập lại bằng mật khẩu mới.',
-      });
-      void loadSessions();
-    } catch (err) {
-      if (alive.current) setPwdMsg({ kind: 'error', text: errorText(err, 'Không đổi được mật khẩu.') });
-    } finally {
-      if (alive.current) setChanging(false);
-    }
-  }, [confirmPwd, currentPwd, loadSessions, newPwd, pwdBlocked]);
 
   const onAvatarPick = useCallback(async (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -654,109 +551,7 @@ const CandidateAccountPage: React.FC = () => {
                 </div>
                 {avatarMsg && <Message kind={avatarMsg.kind}>{avatarMsg.text}</Message>}
 
-                {/* Đổi mật khẩu */}
-                <div className="flex flex-col gap-space-md border-t border-surface-container-high pt-space-md">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h4 className="flex items-center gap-2 text-[15px] font-semibold text-slate-900">
-                      <span className={`${ICON} text-[18px] text-slate-600`}>lock_reset</span>
-                      Đổi mật khẩu tài khoản
-                    </h4>
-                    <span className="text-ds-label-sm text-slate-600">
-                      {profileUpdatedAt ? `Hồ sơ cập nhật ${timeAgo(profileUpdatedAt)}` : 'Hồ sơ chưa có bản cập nhật'}
-                    </span>
-                  </div>
-
-                  <div className="flex flex-col gap-space-md">
-                    <PwdField
-                      label="Mật khẩu hiện tại"
-                      value={currentPwd}
-                      onChange={setCurrentPwd}
-                      placeholder="Nhập mật khẩu hiện tại"
-                      autoComplete="current-password"
-                      shown={reveal.current}
-                      onToggle={() => setReveal(r => ({ ...r, current: !r.current }))}
-                    />
-                    <div className="grid grid-cols-1 gap-space-md sm:grid-cols-2">
-                      <PwdField
-                        label="Mật khẩu mới"
-                        value={newPwd}
-                        onChange={setNewPwd}
-                        placeholder="Tối thiểu 8 ký tự"
-                        autoComplete="new-password"
-                        shown={reveal.fresh}
-                        onToggle={() => setReveal(r => ({ ...r, fresh: !r.fresh }))}
-                      />
-                      <PwdField
-                        label="Xác nhận mật khẩu mới"
-                        value={confirmPwd}
-                        onChange={setConfirmPwd}
-                        placeholder="Nhập lại mật khẩu mới"
-                        autoComplete="new-password"
-                        shown={reveal.confirm}
-                        onToggle={() => setReveal(r => ({ ...r, confirm: !r.confirm }))}
-                      />
-                    </div>
-
-                    <div className={`flex flex-col gap-1.5 rounded-lg p-space-sm ${SOFT}`}>
-                      <div className="flex items-center justify-between text-ds-label-sm">
-                        <span className="text-slate-600">Độ an toàn mật khẩu:</span>
-                        <span className="flex items-center gap-1 font-semibold text-teal-600">
-                          <span className={`${ICON} text-[14px]`}>shield</span>
-                          {STRENGTH_LABEL[passed]}
-                        </span>
-                      </div>
-                      <div className="flex h-1.5 w-full gap-1 overflow-hidden rounded-full bg-slate-200">
-                        {RULES.map((rule, i) => (
-                          <span
-                            key={rule.key}
-                            className={`h-full flex-1 rounded-full ${i < passed ? 'bg-teal-600' : 'bg-slate-200est'}`}
-                          />
-                        ))}
-                      </div>
-                      <ul className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
-                        {RULES.map(rule => {
-                          const ok = rule.test(newPwd);
-                          return (
-                            <li key={rule.key} className={`flex items-center gap-1.5 text-ds-body-sm ${ok ? 'text-teal-600' : 'text-slate-600'}`}>
-                              <span className={`${ICON} text-[16px]`}>{ok ? 'check_circle' : 'radio_button_unchecked'}</span>
-                              {rule.label}
-                            </li>
-                          );
-                        })}
-                      </ul>
-                      {newPwd.length > 0 && !match && (
-                        <p className="m-0 flex items-center gap-1 text-ds-body-sm text-error">
-                          <span className={`${ICON} text-[16px]`}>error</span>
-                          Mật khẩu xác nhận chưa khớp.
-                        </p>
-                      )}
-                    </div>
-
-                    {pwdMsg && <Message kind={pwdMsg.kind}>{pwdMsg.text}</Message>}
-
-                    <div className={`flex items-center justify-between gap-space-sm rounded-lg p-3 ${SOFT}`}>
-                      <p className="m-0 flex items-start gap-1.5 text-ds-body-sm text-slate-600">
-                        <span className={`${ICON} shrink-0 text-[16px] text-error`}>warning</span>
-                        <span>
-                          Đổi mật khẩu sẽ đăng xuất mọi thiết bị, kể cả máy đang dùng. Phải đăng nhập
-                          lại bằng mật khẩu mới.
-                        </span>
-                      </p>
-                      <span className="flex shrink-0 items-center gap-2">
-                        <button type="button" onClick={submitPassword} disabled={pwdBlocked} className={adminButton('primary', 'h-9')}>
-                          <span className={`${ICON} text-[18px]`}>{changing ? 'progress_activity' : 'save'}</span>
-                          Cập nhật mật khẩu
-                        </button>
-                        {pwdMsg?.kind === 'success' && (
-                          <button type="button" onClick={endThisSession} className={adminButton('ghost', 'h-9')}>
-                            <span className={`${ICON} text-[16px]`}>logout</span>
-                            Đăng nhập lại
-                          </button>
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                </div>
+                <PasswordResetAction email={email} />
               </>
             )}
           </SectionCard>
