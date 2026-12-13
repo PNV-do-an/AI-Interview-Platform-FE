@@ -107,3 +107,5 @@ Guard route (`App.tsx`): `/admin/job-approvals*`, `/admin/packages`, `/admin/fee
 
 **Wave CV Builder + Admin Templates (2026-12-04)** — `CvBuilderPage` lấy template từ public `GET /api/v1/cv/templates` (fallback 3 mẫu classic/modern/minimal khi API lỗi), lưu/đọc/sửa/xóa CV qua `POST/PUT/GET/DELETE /api/v1/generated-cvs` với dữ liệu form có cấu trúc trong `data`, giữ autosave localStorage + in PDF, và chặn lưu khi chưa đăng nhập. Admin có màn `/admin/cv-templates` (row ở trên). Plan `features/cv-builder-admin-templates.md`; report `.reports/features/cv-builder-admin-templates/report.md`.
 **Feature `study-api-data-ux` (2026-12-06)** — `/study` và `/study/:id` dùng đầy đủ Study contract hiện tại: skill options từ CV và skill nhập tay, payload `skills`, metadata program/topic/question, summary AI, history, study log, evaluation criteria, trạng thái loading/error/empty và phân trang. Chi tiết tại `spec/features/study-api-data-ux.md`.
+
+- [BL-04: Đặt lại mật khẩu từ tài khoản](features/profile-password-reset.md) — component dùng chung cho các trang tài khoản.
