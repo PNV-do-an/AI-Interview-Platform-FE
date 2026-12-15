@@ -528,6 +528,7 @@ const AdminSystemSettingsPage: React.FC = () => {
                   </span>
                   <span className={`${ICON} text-[16px] text-outline-strong`}>arrow_forward</span>
                 </Link>
+                <Link to="/admin/rubrics" className="block rounded-lg p-3 text-primary font-semibold hover:underline">Bộ tiêu chí chấm điểm theo dạng câu hỏi</Link>
               </nav>
             </div>
 

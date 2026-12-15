@@ -174,7 +174,15 @@ export interface QuestionResponse {
   options: QuestionOption[];
 }
 
-export interface AnswerEvaluationResponse {
+export interface RubricEvaluationMetadata {
+  rubricArchetype?: QuestionArchetype | null;
+  rubricRevision?: number | null;
+  classification?: string | null;
+  /** Immutable server snapshot; retained for traceability, never substituted with current config. */
+  rubricSnapshot?: string | null;
+}
+
+export interface AnswerEvaluationResponse extends RubricEvaluationMetadata {
   score: number | null;
   isCorrect: boolean | null;
   feedback: string | null;
@@ -186,6 +194,9 @@ export interface AnswerEvaluationResponse {
 }
 
 export interface AnswerCriterion {
+  criterionId?: string | null;
+  weight?: number | null;
+  contribution?: number | null;
   name: string;
   score: number | null;
   maxScore: number | null;
@@ -211,7 +222,9 @@ export interface ProgramSummaryResponse {
   message: string | null;
 }
 
-export interface StudyQuestionAnswerResponse {
+export interface StudyQuestionAnswerResponse extends RubricEvaluationMetadata {
+  criteria?: AnswerCriterion[];
+  questionType?: QuestionType | null;
   questionId: number;
   questionText: string;
   archetype: QuestionArchetype | null;
