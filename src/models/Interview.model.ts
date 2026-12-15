@@ -1,3 +1,4 @@
+import { AnswerEvaluationResponse, QuestionArchetype } from './Study.model';
 export type InterviewMode = 'MOCK' | 'KNOWLEDGE' | 'AVATAR';
 export type InterviewSessionStatus = 'IN_PROGRESS' | 'COMPLETED';
 
@@ -46,7 +47,47 @@ export interface InterviewRuntimeConfig {
   sttEnabled: boolean;
 }
 
+export type InterviewStyle = 'BALANCED' | 'TECHNICAL' | 'BEHAVIORAL';
+
+export interface PrepareInterviewRequest {
+  jobId: number;
+  questionCount?: number;
+  language?: string;
+  style?: InterviewStyle;
+}
+
+export interface InterviewSeedQuestion {
+  skillName: string;
+  skillKey: string;
+  questionText: string;
+  archetype: string;
+  questionId: number;
+  setId: number;
+}
+
+export interface InterviewSeedPlan {
+  jobId: number;
+  jobTitle: string;
+  position: string;
+  style: InterviewStyle;
+  difficulty: string;
+  requested: number;
+  served: number;
+  questions: InterviewSeedQuestion[];
+}
+
+export interface AvatarAnswerEvaluationResponse {
+  answerId: number;
+  questionIndex: number;
+  sourceQuestionId: number | null;
+  archetype: QuestionArchetype | null;
+  status: 'SCORED' | 'UNKNOWN_ARCHETYPE' | 'EVALUATION_FAILED';
+  evaluation: AnswerEvaluationResponse | null;
+}
+
 export interface InterviewAnswer {
+  /** BE lưu envelope kết quả chấm từng câu, gồm metadata và inner evaluation. */
+  evaluation?: AvatarAnswerEvaluationResponse | null;
   id: number;
   questionIndex: number;
   question: string;
@@ -131,15 +172,18 @@ export interface InterviewEvaluationRequest {
 }
 
 export interface InterviewReport {
+  source?: 'SERVER_ARCHETYPE_RUBRIC' | null;
+  status?: 'SCORED' | 'PARTIALLY_SCORED' | 'UNSCORED' | 'NO_CONFIRMED_ANSWERS' | null;
+  evaluations?: AvatarAnswerEvaluationResponse[];
   id: number;
   sessionId: number;
-  chuyenMon: number;
-  duAn: number;
-  tuDuy: number;
-  truyenDat: number;
-  mucKhop: number;
+  chuyenMon: number | null;
+  duAn: number | null;
+  tuDuy: number | null;
+  truyenDat: number | null;
+  mucKhop: number | null;
   /** Do BE tính = trung bình cộng 5 chiều đã làm tròn; body gửi lên bị bỏ qua. */
-  overallScore: number;
+  overallScore: number | null;
   strengths?: string;
   improvements?: string;
   rubricVersion: string;
