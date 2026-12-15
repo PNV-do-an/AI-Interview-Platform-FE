@@ -43,7 +43,6 @@ const WORKSPACES: { title: string; items: NavItem[] }[] = [
     title: 'Công cụ AI',
     items: [
       // Rubric Studio có route + guard ADMIN/STAFF nhưng trước giờ không có cửa vào nào.
-      { to: '/admin/rubrics', label: 'Rubric & câu hỏi AI', icon: 'smart_toy', roles: ['ROLE_STAFF', 'ROLE_ADMIN'] },
     ],
   },
   {

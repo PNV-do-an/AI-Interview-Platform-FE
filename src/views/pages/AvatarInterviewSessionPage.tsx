@@ -13,8 +13,7 @@ import { useLiveTalkingController } from '../../controllers/useLiveTalkingContro
 import { useMockInterviewController } from '../../controllers/useMockInterviewController';
 import { useAuth } from '../../context/AuthContext';
 import { useSpeechInput } from '../../hooks/useSpeechInput';
-import { InterviewTranscriptEntry, AVATAR_RUBRIC_VERSION } from '../../models/Interview.model';
-import { buildFallbackEvaluation } from '../../utils/avatarEvaluation';
+import { InterviewTranscriptEntry } from '../../models/Interview.model';
 import ConfirmDialog from '../components/ConfirmDialog';
 import { ICON } from '../components/candidateKit';
 import { adminButton, ErrorBlock, LoadingBlock, Pill, fmtServer } from '../components/adminKit';
@@ -307,7 +306,7 @@ interface TurnView {
 const AvatarInterviewSessionPage: React.FC<{ sessionId: number }> = ({ sessionId }) => {
   const navigate = useNavigate();
   const { user } = useAuth();
-  const { result, session, loading, error, fetchResult, submitAnswer, finishSession, submitEvaluation } =
+  const { result, session, loading, error, fetchResult, submitAnswer, finishSession } =
     useMockInterviewController();
 
   /** Số câu ứng viên đã chọn lúc tạo phiên (3/5/8/10); phiên cũ thiếu field thì giữ mặc định 5. */
@@ -478,77 +477,23 @@ const AvatarInterviewSessionPage: React.FC<{ sessionId: number }> = ({ sessionId
     setBusy(false);
   };
 
-  /** Đổi payload AI service trả về thành body `POST /evaluation`; null khi AI không chấm được. */
-  const toEvaluationBody = (evaluation: unknown) => {
-    const rubric = (evaluation as { rubric?: Record<string, number> } | null)?.rubric;
-    if (!rubric) return null;
-    const rawAnswers = (evaluation as {
-      answers?: Array<{ index?: number; score?: number; feedback?: string }>;
-    } | null)?.answers;
-    const answers = (rawAnswers ?? [])
-      .filter(a => typeof a.index === 'number')
-      .map(a => ({
-        index: a.index as number,
-        score: typeof a.score === 'number' ? a.score : undefined,
-        feedback: typeof a.feedback === 'string' && a.feedback.trim() ? a.feedback.trim() : undefined,
-      }));
-    return {
-      rubric: {
-        chuyenMon: rubric.chuyenMon ?? 70,
-        duAn: rubric.duAn ?? 70,
-        tuDuy: rubric.tuDuy ?? 70,
-        truyenDat: rubric.truyenDat ?? 70,
-        mucKhop: rubric.mucKhop ?? 70,
-      },
-      rubricVersion: (evaluation as { rubricVersion?: string })?.rubricVersion ?? AVATAR_RUBRIC_VERSION,
-      strengths: (evaluation as { strengths?: string })?.strengths,
-      improvements: (evaluation as { improvements?: string })?.improvements,
-      answers: answers.length ? answers : undefined,
-    };
-  };
-
-  /**
-   * Kết thúc phiên và tạo báo cáo tự động:
-   * 1. Hỏi điểm AI khi kênh avatar còn sống.
-   * 2. Đóng phiên trước — BE chỉ nhận rubric khi phiên đã COMPLETED.
-   * 3. Gửi rubric AI; nếu AI không chấm được thì hệ thống tự tổng hợp từ transcript.
-   */
-  const finishWithReport = async (extra?: InterviewTranscriptEntry) => {
+  /** Backend finish owns classification, immutable rubric scoring, and report creation. */
+  const finishWithReport = async () => {
     setConfirmFinish(false);
     setBusy(true);
     speech.stop();
     voiceInput.stop();
-    const evaluation = await rtc.evaluate().catch(() => null);
     rtc.teardown();
     const res = await finishSession(sessionId);
-    if (!res) {
-      setBusy(false);
-      return;
-    }
-
-    const transcript = [...(res.transcript ?? result?.transcript ?? [])];
-    if (extra && !transcript.some(t => t.index === extra.index)) transcript.push(extra);
-    const body = toEvaluationBody(evaluation)
-      ?? buildFallbackEvaluation(transcript.filter(t => t.confirmed !== false));
-    await submitEvaluation(sessionId, body).catch(() => null);
+    if (!res) { setBusy(false); return; }
     navigate(`/mock-interviews/${sessionId}/result`);
   };
 
   /** Hết gói câu hỏi: AI tự chấm rồi đóng phiên, không cần ứng viên bấm nộp. */
-  const autoFinish = async (lastAnswerText?: string) => {
-    const extra: InterviewTranscriptEntry | undefined = lastAnswerText && question
-      ? {
-        index: turn,
-        questionText: question,
-        answerText: lastAnswerText,
-        confirmed: true,
-        durationSec: turnElapsed,
-      }
-      : undefined;
-    await finishWithReport(extra);
+  const autoFinish = async (_lastAnswerText?: string) => {
+    await finishWithReport();
   };
 
-  /* Voice-first: AI đọc xong tự mở micro; STT ngầm điền draft, ngừng nói ~2.5s tự nộp lượt. */
   const lastVoiceRef = useRef(Date.now());
   useEffect(() => {
     lastVoiceRef.current = Date.now();
