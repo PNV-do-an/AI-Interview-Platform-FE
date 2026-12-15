@@ -31,7 +31,7 @@ import {
   EmptyBlock, ErrorBlock, ICON, LoadingBlock, Pill, adminButton, adminTableClass,
   adminTdClass, adminThClass, fmtServer,
 } from '../components/adminKit';
-import { RubricEvaluationDetails } from './StudyProgramDetailPage';
+import { RubricEvaluationDetails } from './RubricEvaluationDetails';
 import { CARD, SOFT, ScoreRing } from '../components/candidateKit';
 
 /** Nhãn dải điểm — dẫn xuất từ điểm thật, không phải nhận định mới. */
