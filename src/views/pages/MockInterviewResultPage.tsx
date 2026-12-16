@@ -96,8 +96,12 @@ interface QuestionRow {
 const titleOfSession = (s: InterviewSession) =>
   s.jobTitle ?? s.topic ?? INTERVIEW_MODE_LABELS[s.mode];
 
+/** Mode hội thoại (voice) dùng chung luồng báo cáo rubric: AVATAR cũ và AI_LIVE mới. */
+const isVoiceMode = (mode: InterviewSession['mode']) =>
+  mode === 'AVATAR' || mode === 'AI_LIVE';
+
 const progressOfSession = (s: InterviewSession) =>
-  s.mode === 'AVATAR'
+  isVoiceMode(s.mode)
     ? `${s.answeredCount ?? 0} lượt`
     : `${s.answeredCount ?? 0}/${s.questionCount || s.questions?.length || 0} câu`;
 
@@ -134,7 +138,8 @@ const AvatarReportView: React.FC<{ sessionId: number }> = ({ sessionId }) => {
   }, [user]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (result?.session.mode === 'AVATAR' && result.session.status === 'COMPLETED') {
+    if (result?.session && isVoiceMode(result.session.mode)
+      && result.session.status === 'COMPLETED') {
       void loadReport(sessionId);
     }
   }, [result, sessionId]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -796,8 +801,9 @@ const MockInterviewResultPage = () => {
 
   const { session } = result;
 
-  // Phiên AVATAR (BE 012) có luồng báo cáo rubric riêng; MOCK/KNOWLEDGE giữ màn chấm điểm cũ.
-  if (session.mode === 'AVATAR') {
+  // Phiên hội thoại (AVATAR cũ / AI_LIVE) có luồng báo cáo rubric riêng;
+  // MOCK/KNOWLEDGE giữ màn chấm điểm cũ.
+  if (isVoiceMode(session.mode)) {
     return <AvatarReportView sessionId={session.id} />;
   }
 

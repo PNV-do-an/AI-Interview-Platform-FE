@@ -90,7 +90,7 @@ export const useMockInterviewController = () => {
       // làm câu hỏi bị lặp. Bản nháp AVATAR (confirm=false) thì không tăng lượt.
       if (body.confirm !== false) {
         setSession(prev => {
-          if (!prev || prev.id !== id || prev.mode === 'AVATAR' || prev.questions.length === 0) return prev;
+          if (!prev || prev.id !== id || prev.mode === 'AVATAR' || prev.mode === 'AI_LIVE' || prev.questions.length === 0) return prev;
           const answeredIndex = answer.questionIndex ?? prev.currentQuestionIndex;
           const nextIndex = Math.min(Math.max(prev.currentQuestionIndex, answeredIndex + 1), prev.questions.length);
           return {

@@ -173,6 +173,8 @@ const JobApprovalPage: React.FC = () => {
   const [importLimit, setImportLimit] = useState('0');
   const [topcvUrl, setTopcvUrl] = useState('');
   const [batchText, setBatchText] = useState('');
+  const [htmlUrl, setHtmlUrl] = useState('');
+  const [htmlText, setHtmlText] = useState('');
   const [importResult, setImportResult] = useState<string>('');
 
   const alive = useRef(true);
@@ -353,7 +355,7 @@ const JobApprovalPage: React.FC = () => {
    * Cào dữ liệu thủ công: TopCV 1 URL, TopCV nhiều URL/trang danh sách,
    * TopCV tự động hoặc ITviec tự động. limit = 0 -> BE dùng mặc định.
    */
-  const runImport = async (mode: 'topcv' | 'topcv-batch' | 'topcv-auto' | 'itviec-auto') => {
+  const runImport = async (mode: 'topcv' | 'topcv-batch' | 'topcv-auto' | 'itviec-auto' | 'html') => {
     if (importBusy) return;
     setImportBusy(true);
     setImportResult('');
@@ -381,6 +383,13 @@ const JobApprovalPage: React.FC = () => {
         );
         const data = res.data.data;
         setImportResult(res.data.message || `Đã lấy ${data?.imported ?? 0} JD TopCV.`);
+      } else if (mode === 'html') {
+        if (!htmlUrl.trim() || !htmlText.trim()) {
+          setImportResult('Nhập URL và dán HTML trang chi tiết trước.');
+          return;
+        }
+        const res = await AdminService.importTopCvHtml({ url: htmlUrl.trim(), html: htmlText });
+        setImportResult(res.data.message || `Đã lấy JD "${res.data.data?.title ?? ''}".`);
       } else if (mode === 'topcv-auto') {
         const res = await AdminService.importTopCvAuto(limit);
         const data = res.data.data;
@@ -617,6 +626,37 @@ const JobApprovalPage: React.FC = () => {
                 Lấy hàng loạt
               </button>
             </div>
+          </div>
+
+          <div className="flex flex-col gap-2 rounded-lg bg-surface-container-low p-space-md">
+            <span className="text-ds-label-md font-semibold text-on-surface">
+              Import từ HTML (khi TopCV/ITviec chặn bot)
+            </span>
+            <p className="m-0 text-ds-body-sm text-on-surface-variant">
+              Mở trang chi tiết tin tuyển dụng bằng trình duyệt, bấm Ctrl+U (hoặc chuột phải →
+              “Save as”) rồi dán URL và toàn bộ HTML vào đây. BE bóc tách và đăng JD như luồng URL.
+            </p>
+            <input
+              value={htmlUrl}
+              onChange={(e) => setHtmlUrl(e.target.value)}
+              placeholder="https://www.topcv.vn/viec-lam/... hoặc https://itviec.com/it-jobs/..."
+              className="h-9 rounded-lg border border-outline-variant bg-surface-container-lowest px-2 text-ds-body-sm text-on-surface"
+            />
+            <textarea
+              value={htmlText}
+              onChange={(e) => setHtmlText(e.target.value)}
+              rows={4}
+              placeholder="<!DOCTYPE html> ... dán toàn bộ HTML trang chi tiết"
+              className="rounded-lg border border-outline-variant bg-surface-container-lowest px-2 py-1.5 font-mono text-[12px] text-on-surface resize-y"
+            />
+            <button
+              type="button"
+              disabled={importBusy}
+              onClick={() => void runImport('html')}
+              className="h-9 self-start px-space-md rounded-lg bg-primary text-on-primary text-ds-label-sm font-semibold border-0 cursor-pointer disabled:opacity-50"
+            >
+              Lấy JD từ HTML
+            </button>
           </div>
 
           {importBusy && (
