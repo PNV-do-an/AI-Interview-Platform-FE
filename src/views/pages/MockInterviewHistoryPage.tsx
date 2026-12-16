@@ -48,17 +48,20 @@ const scoreTone = (score?: number): 'success' | 'primary' | 'warning' | 'danger'
   return 'danger';
 };
 
+const isVoiceMode = (mode: InterviewSession['mode']) =>
+  mode === 'AVATAR' || mode === 'AI_LIVE';
+
 const titleOf = (s: InterviewSession) =>
   s.mode === 'MOCK' ? s.jobTitle ?? 'Phiên mô phỏng'
-    : s.mode === 'AVATAR' ? s.jobTitle ?? 'Phòng video call AI'
+    : isVoiceMode(s.mode) ? s.jobTitle ?? 'Phòng phỏng vấn AI'
       : s.topic ?? 'Luyện theo chủ đề';
 const subOf = (s: InterviewSession) =>
   s.mode === 'MOCK' ? s.companyName ?? 'Theo tin tuyển dụng'
-    : s.mode === 'AVATAR' ? INTERVIEW_MODE_LABELS.AVATAR
+    : isVoiceMode(s.mode) ? INTERVIEW_MODE_LABELS[s.mode]
       : 'Luyện kiến thức theo chủ đề';
-/** MOCK/KNOWLEDGE: câu hỏi sinh trước; AVATAR: `questions` rỗng, đếm theo lượt đã chốt (BE 012). */
+/** MOCK/KNOWLEDGE: câu hỏi sinh trước; phiên hội thoại: `questions` rỗng, đếm theo lượt đã chốt. */
 const progressOf = (s: InterviewSession) =>
-  s.mode === 'AVATAR' ? `${s.answeredCount} lượt chốt` : `${s.answeredCount}/${s.questions?.length ?? 0}`;
+  isVoiceMode(s.mode) ? `${s.answeredCount} lượt chốt` : `${s.answeredCount}/${s.questions?.length ?? 0}`;
 
 const MockInterviewHistoryPage: React.FC = () => {
   const { sessions, loading, error, successMsg, fetchMySessions, deleteSession } = useMockInterviewController();
@@ -233,7 +236,7 @@ const MockInterviewHistoryPage: React.FC = () => {
                       <div className="flex flex-wrap items-center gap-space-xs">
                         <span className={`h-2 w-2 shrink-0 rounded-full ${s.status === 'COMPLETED' ? 'bg-teal-600' : 'bg-primary'}`} />
                         <span className="font-medium text-slate-900">{titleOf(s)}</span>
-                        {s.mode === 'AVATAR' && <Pill tone="warning">Video Call</Pill>}
+                        {isVoiceMode(s.mode) && <Pill tone="warning">AI Voice</Pill>}
                       </div>
                       <span className="text-ds-label-sm text-slate-400-variant">{subOf(s)}</span>
                     </td>

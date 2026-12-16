@@ -1,5 +1,5 @@
 import { AnswerEvaluationResponse, QuestionArchetype } from './Study.model';
-export type InterviewMode = 'MOCK' | 'KNOWLEDGE' | 'AVATAR';
+export type InterviewMode = 'MOCK' | 'KNOWLEDGE' | 'AVATAR' | 'AI_LIVE';
 export type InterviewSessionStatus = 'IN_PROGRESS' | 'COMPLETED';
 
 /** Một lượt hội thoại của phiên AVATAR (BE 012): nháp khi `confirmed=false`, chốt khi `true`. */
@@ -45,6 +45,21 @@ export interface InterviewRuntimeConfig {
   defaultQuestionCount: number;
   maxAnswerSeconds: number;
   sttEnabled: boolean;
+}
+
+/**
+ * POST /api/v1/mock-interviews/{id}/live-token — phiên Gemini Live ngắn hạn.
+ * `setup` là message FE gửi ngay sau khi mở WebSocket: `{ setup }`.
+ */
+export interface LiveSessionToken {
+  token: string;
+  model: string;
+  websocketUrl: string;
+  voiceName: string;
+  language: string;
+  maxMinutes: number;
+  expiresAt: string;
+  setup: Record<string, unknown>;
 }
 
 export type InterviewStyle = 'BALANCED' | 'TECHNICAL' | 'BEHAVIORAL';
@@ -129,8 +144,10 @@ export interface SubmitAnswerRequest {
   /** 0-based, dùng cho câu hỏi trắc nghiệm MOCK/KNOWLEDGE. */
   selectedOptionIndex?: number;
   durationSec?: number;
-  /** Chỉ dùng cho phiên AVATAR: câu hỏi AI do FE relay lên (BE 012). */
+  /** Chỉ dùng cho phiên hội thoại (AVATAR/AI_LIVE): câu hỏi AI do FE relay lên (BE 012). */
   questionText?: string;
+  /** 0-based, khớp lượt hội thoại đã chốt; BE chặn ghi vào lượt chưa tới. */
+  questionIndex?: number;
   /** `false` = upsert bản nháp của lượt hiện tại; `true` = chốt lượt. */
   confirm?: boolean;
 }
@@ -194,4 +211,5 @@ export const INTERVIEW_MODE_LABELS: Record<InterviewMode, string> = {
   MOCK: 'Luyện theo tin tuyển dụng',
   KNOWLEDGE: 'Luyện chủ đề kỹ thuật',
   AVATAR: 'Video call với AI',
+  AI_LIVE: 'Gọi thoại AI Live',
 };

@@ -8,7 +8,7 @@ import {
   AdminPosition, AdminSettings, AiHealth, BulkRoleChangeRequest, BulkUserActionResult, CategoryGroupsResponse, DashboardRange,
   DashboardResponse, JobReviewRequest, JobStatusCode, LockAccountRequest, ModerationAction, ModerationHistoryRow,
   ModerationHistoryStats, ModerationJob, ModerationJobDetail, ModerationQueueStats, PermissionMatrix,
-  PositionRequest, SettingsLogo, TopCvBatchImportRequest, TopCvBatchImportResult, TopCvImportRequest, TopCvImportResult,
+  PositionRequest, SettingsLogo, TopCvBatchImportRequest, TopCvBatchImportResult, TopCvHtmlImportRequest, TopCvImportRequest, TopCvImportResult,
 } from '../models/AdminConsole.model';
 import {
   AdminQuestionResponse,
@@ -146,6 +146,15 @@ const AdminService = {
   importTopCvJob: (body: TopCvImportRequest) =>
     httpService.post<ApiResponse<TopCvImportResult>>(
       `${BASE}/jobs/import/topcv`, body, { timeout: TOPCV_IMPORT_TIMEOUT },
+    ),
+
+  /**
+   * ADMIN-only: dán HTML trang chi tiết (lưu từ trình duyệt) khi TopCV/ITviec chặn bot.
+   * POST /api/v1/admin/jobs/import/html — body `{ url, html }`.
+   */
+  importTopCvHtml: (body: TopCvHtmlImportRequest) =>
+    httpService.post<ApiResponse<TopCvImportResult>>(
+      `${BASE}/jobs/import/html`, body, { timeout: TOPCV_IMPORT_TIMEOUT },
     ),
 
   /**
