@@ -18,18 +18,20 @@
  * - "Cao hơn 78% ứng viên" và khóa học/mẹo viết sẵn của mockup -> thay bằng chỉ số và gợi ý
  *   suy ra từ chính câu trả lời (số câu, số từ, số liệu, câu điểm thấp nhất).
  */
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMockInterviewController } from '../../controllers/useMockInterviewController';
 import { useAuth } from '../../context/AuthContext';
 import {
+  InterviewReport,
   INTERVIEW_MODE_LABELS, InterviewAnswer, InterviewRubric, InterviewSession, RUBRIC_DIMENSIONS,
 } from '../../models/Interview.model';
-import { buildFallbackEvaluation, evaluateAnswerText } from '../../utils/avatarEvaluation';
+import { evaluateAnswerText } from '../../utils/avatarEvaluation';
 import {
   EmptyBlock, ErrorBlock, ICON, LoadingBlock, Pill, adminButton, adminTableClass,
   adminTdClass, adminThClass, fmtServer,
 } from '../components/adminKit';
+import { RubricEvaluationDetails } from './RubricEvaluationDetails';
 import { CARD, SOFT, ScoreRing } from '../components/candidateKit';
 
 /** Nhãn dải điểm — dẫn xuất từ điểm thật, không phải nhận định mới. */
@@ -120,13 +122,44 @@ const dimIcon = (key: keyof InterviewRubric) => {
  * Báo cáo phiên AVATAR (BE 012). Khi phiên kết thúc, BE tự chấm rubric 5 chiều và ghi nhận
  * xét từng câu vào interview_answers; màn này chỉ đọc lại, không có form tự đánh.
  */
+export function ArchetypeAvatarReport({ report, answers }: { report: InterviewReport; answers: InterviewAnswer[] }) {
+ const labels = { SCORED: 'Đã chấm', PARTIALLY_SCORED: 'Đã chấm một phần', UNSCORED: 'Chưa chấm được', NO_CONFIRMED_ANSWERS: 'Chưa có câu trả lời đã xác nhận' };
+ // AVATAR archetype-v1 reports carry the authoritative per-answer envelope.
+ // Answer-level evaluation JSON is a different DTO and must not be treated as a report entry.
+ const entries = report.evaluations ?? [];
+ return <div className="space-y-5">
+  <h1 className="text-ds-headline-lg font-bold text-on-surface">Kết quả luyện phỏng vấn</h1>
+  <section className={`${CARD} p-space-lg space-y-3`}>
+   <h2 className="text-ds-headline-sm">Chấm theo bộ tiêu chí từng dạng câu hỏi</h2>
+   <p>Nguồn: bộ tiêu chí máy chủ · {report.status ? labels[report.status] : 'Chưa có trạng thái chấm'}</p>
+   {report.overallScore != null ? <p className="text-ds-headline-md text-primary">Điểm tổng: {report.overallScore}/100</p> : <p>Chưa có điểm tổng. Các câu chưa chấm không được thay bằng điểm giả định.</p>}
+  </section>
+  {entries.length === 0 && <p>Chưa có đánh giá từng câu được ghi nhận.</p>}
+  {entries.map(entry => {
+   const answer = answers.find(a => a.id === entry.answerId || a.questionIndex === entry.questionIndex);
+   return <section key={entry.answerId} className={`${CARD} p-space-lg space-y-3`}>
+    <h2 className="text-ds-headline-sm">Câu {entry.questionIndex + 1}{answer?.question ? `: ${answer.question}` : ''}</h2>
+    {answer?.answerText && <p className="whitespace-pre-wrap">{answer.answerText}</p>}
+    {entry.status === 'SCORED' && entry.evaluation ? <>
+     {entry.evaluation.score != null && <p className="font-bold text-primary">Điểm: {entry.evaluation.score.toFixed(1)}/10</p>}
+     <RubricEvaluationDetails evaluation={entry.evaluation} />
+     {entry.evaluation.feedback && <p>{entry.evaluation.feedback}</p>}
+     {entry.evaluation.modelAnswer && <details><summary>Tham khảo cách trả lời</summary><p className="whitespace-pre-wrap">{entry.evaluation.modelAnswer}</p></details>}
+     {!!entry.evaluation.strengths?.length && <div><h3 className="font-semibold">Điểm mạnh</h3><ul className="list-disc pl-5">{entry.evaluation.strengths.map((v, i) => <li key={i}>{v}</li>)}</ul></div>}
+     {!!entry.evaluation.improvements?.length && <div><h3 className="font-semibold">Cần luyện thêm</h3><ul className="list-disc pl-5">{entry.evaluation.improvements.map((v, i) => <li key={i}>{v}</li>)}</ul></div>}
+    </> : <p>{entry.status === 'UNKNOWN_ARCHETYPE' ? 'Chưa xác định được dạng câu hỏi để chấm.' : 'Chưa chấm được câu trả lời. Vui lòng thử lại sau.'}</p>}
+   </section>;
+  })}
+  <Link to="/mock-interviews" className={adminButton('ghost')}>Về danh sách phiên</Link>
+ </div>;
+}
+
 const AvatarReportView: React.FC<{ sessionId: number }> = ({ sessionId }) => {
   const { user } = useAuth();
   const {
     result, report, reportMissing, loading, error, sessions,
-    fetchResult, loadReport, submitEvaluation, fetchMySessions,
+    fetchResult, loadReport, fetchMySessions,
   } = useMockInterviewController();
-  const autoEvalTried = useRef(false);
   const [openIds, setOpenIds] = useState<Set<number>>(new Set());
 
   useEffect(() => {
@@ -234,23 +267,6 @@ const AvatarReportView: React.FC<{ sessionId: number }> = ({ sessionId }) => {
     if (firstIndex != null) setOpenIds(new Set([firstIndex]));
   }, [loadedSessionId, firstIndex]);
 
-  /** Tự chấm báo cáo từ transcript — dùng cho phiên cũ chưa từng có rubric. */
-  const autoSubmit = useCallback(async () => {
-    if (session?.status !== 'COMPLETED') return;
-    await submitEvaluation(sessionId, buildFallbackEvaluation(transcript));
-  }, [session?.status, sessionId, transcript, submitEvaluation]);
-
-  useEffect(() => {
-    if (!reportMissing || autoEvalTried.current || session?.status !== 'COMPLETED') return;
-    autoEvalTried.current = true;
-    void autoSubmit();
-  }, [reportMissing, session?.status, autoSubmit]);
-
-  if (!session) {
-    return loading
-      ? <div className={`${CARD} p-space-lg`}><LoadingBlock label="Đang tải báo cáo..." /></div>
-      : <div className={`${CARD} p-space-lg`}><ErrorBlock message={error || 'Không tìm thấy phiên phỏng vấn.'} onRetry={() => void fetchResult(sessionId)} /></div>;
-  }
 
   const toggle = (index: number) =>
     setOpenIds(prev => {
@@ -265,6 +281,12 @@ const AvatarReportView: React.FC<{ sessionId: number }> = ({ sessionId }) => {
   const rowScore = (row: QuestionRow) => Math.max(0, Math.min(100, Math.round(row.score)));
   const historyRows = sessions?.content?.slice(0, 5) ?? [];
   const currentScore = report?.overallScore ?? null;
+
+  if (!session) {
+    return loading ? <LoadingBlock label="Đang tải báo cáo phiên luyện tập..." /> : <ErrorBlock message={error || 'Không tìm thấy phiên luyện tập.'} />;
+  }
+
+  if (report && (report.rubricVersion === 'archetype-v1' || report.source === 'SERVER_ARCHETYPE_RUBRIC')) return <ArchetypeAvatarReport report={report} answers={answers} />;
 
   return (
     <div className="flex flex-col gap-space-xl">
@@ -368,8 +390,8 @@ const AvatarReportView: React.FC<{ sessionId: number }> = ({ sessionId }) => {
               <span className="text-ds-label-sm font-semibold uppercase tracking-wider text-primary">
                 Điểm số tổng hợp
               </span>
-              <ScoreRing value={report.overallScore} caption={scoreBand(report.overallScore)} size={176} />
-              <Pill tone={scoreTone(report.overallScore)} icon="verified">
+              {report.overallScore != null ? <ScoreRing value={report.overallScore} caption={scoreBand(report.overallScore)} size={176} /> : <p>Chưa có điểm tổng</p>}
+              <Pill tone={scoreTone(report.overallScore ?? 0)} icon="verified">
                 Điểm trung bình 5 chiều
               </Pill>
             </div>
@@ -387,7 +409,9 @@ const AvatarReportView: React.FC<{ sessionId: number }> = ({ sessionId }) => {
 
                 <div className="flex flex-col gap-space-md">
                   {RUBRIC_DIMENSIONS.map(dim => {
-                    const value = Math.max(0, Math.min(100, report[dim.key]));
+                    const rawValue = report[dim.key];
+                    if (rawValue == null) return null;
+                    const value = Math.max(0, Math.min(100, rawValue));
                     return (
                       <div key={dim.key} className="flex flex-col gap-1">
                         <div className="flex flex-wrap items-center justify-between gap-2 text-ds-label-md">
@@ -656,7 +680,7 @@ const AvatarReportView: React.FC<{ sessionId: number }> = ({ sessionId }) => {
             Điểm 5 chiều và nhận xét từng câu được chấm tự động từ transcript phiên phỏng vấn.
             Bạn không cần tự đánh giá.
           </p>
-          <button type="button" onClick={() => void autoSubmit()} className={adminButton('soft', 'h-10')}>
+          <button type="button" onClick={() => void loadReport(sessionId)} className={adminButton('soft', 'h-10')}>
             <span className={`${ICON} text-[18px]`}>refresh</span>
             Thử tải lại báo cáo
           </button>

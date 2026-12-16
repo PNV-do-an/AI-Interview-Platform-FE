@@ -1,6 +1,6 @@
 import httpService from './http.service';
 import axios from 'axios';
-import { ApiResponse, AuthResponse, LoginRequest, PasswordResetResult, RegisterRequest, ResetTokenInfo, SelfProfile, SsoConfig, UserSessionInfo } from '../models/Api.model';
+import { ApiResponse, AuthResponse, LoginRequest, PasswordResetResult, RegisterRequest, ResetTokenInfo, SelfProfile, SsoConfig, StaffProfile, UserSessionInfo } from '../models/Api.model';
 
 // Docker serves the FE and proxies same-origin /api requests to backend:8080.
 // Standalone/dev builds can still provide an explicit API URL.
@@ -76,6 +76,9 @@ const AuthService = {
   // BE trả ProfileResponse TRẦN (không bọc ApiResponse): {email, fullName, phone, counterFail, role}.
   getSelfProfile: () =>
     httpService.get<SelfProfile>('/api/user/profile'),
+
+  updateStaffProfile: (data: { fullName: string; phone: string | null }) =>
+    httpService.put<StaffProfile>('/api/user/profile', data),
 
   // POST đổi mật khẩu thì BE tăng tokenVersion => mọi phiên (kể cả máy đang dùng) chết ngay,
   // FE phải bắt người dùng đăng nhập lại.
