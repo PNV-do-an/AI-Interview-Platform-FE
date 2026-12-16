@@ -52,6 +52,7 @@ const WORKSPACES: { title: string; items: NavItem[] }[] = [
       // { to: '/my-slots/calendar', label: 'Lịch khung giờ', icon: 'calendar_month', roles: ['ROLE_INTERVIEWER', 'ROLE_STAFF', 'ROLE_ADMIN'] },
       { to: '/packages', label: 'Gói dịch vụ', icon: 'deployed_code', roles: ['ROLE_INTERVIEWER', 'ROLE_STAFF', 'ROLE_ADMIN'] },
       { to: '/my-orders', label: 'Đơn hàng', icon: 'receipt_long', roles: ['ROLE_INTERVIEWER', 'ROLE_STAFF', 'ROLE_ADMIN'] },
+      { to: '/staff/profile', label: 'Hồ sơ cá nhân', icon: 'person', roles: ['ROLE_STAFF'] },
     ],
   },
   {
