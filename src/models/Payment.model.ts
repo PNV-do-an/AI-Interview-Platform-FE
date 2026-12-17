@@ -125,6 +125,7 @@ export interface AiPrice {
   pricingSource?: string;
   pricingNotes?: string;
   effectiveFrom: string;
+  createdAt?: string;
 }
 
 export interface PaymentMetrics {
