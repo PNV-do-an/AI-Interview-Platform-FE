@@ -52,6 +52,7 @@ export interface UserDetail {
   /** 009: trung bình overall_score các session COMPLETED của riêng user, 1 chữ số; null khi chưa có điểm. */
   aiReadinessScore: number | null;
   activity: UserActivityCounts | null;
+  twoFactorEnabled: boolean;
   /** Null khi user chưa từng tạo candidate_profiles. */
   profile: UserProfileDetail | null;
 }
