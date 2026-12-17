@@ -4,43 +4,7 @@ import { useAuth } from '../../context/AuthContext';
 import AuthService from '../../services/auth.service';
 import { readApiErrorMessage } from '../../utils/apiError';
 import { LogoMark } from '../components/BrandLogo';
-
-declare global {
-  interface Window {
-    google?: any;
-  }
-}
-
-let gsiScript: Promise<void> | null = null;
-const loadGsiScript = () => {
-  if (!gsiScript) {
-    gsiScript = new Promise<void>((resolve, reject) => {
-      if (window.google?.accounts?.id) {
-        resolve();
-        return;
-      }
-      const s = document.createElement('script');
-      s.src = 'https://accounts.google.com/gsi/client';
-      s.async = true;
-      s.onload = () => resolve();
-      s.onerror = () => {
-        gsiScript = null;
-        reject(new Error('GSI load failed'));
-      };
-      document.head.appendChild(s);
-    });
-  }
-  return gsiScript;
-};
-
-const GoogleIcon: React.FC = () => (
-  <svg className="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" fill="#4285F4" />
-    <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" fill="#34A853" />
-    <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" fill="#FBBC05" />
-    <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" fill="#EA4335" />
-  </svg>
-);
+import GoogleSignInButton from '../components/GoogleSignInButton';
 
 const LOGIN_BENEFITS = [
   {
@@ -97,42 +61,6 @@ const LoginPage: React.FC = () => {
     };
   }, []);
 
-  // Nút Google do GSI render (chuẩn FedCM) đặt trong suốt đè lên nút của thiết kế,
-  // nếu không popup Google bị trình duyệt chặn (One Tap prompt() suppression).
-  const googleMountRef = useRef<HTMLDivElement>(null);
-  const [googleGsiUnavailable, setGoogleGsiUnavailable] = useState(false);
-
-  useEffect(() => {
-    if (!googleClientId) return;
-    let alive = true;
-    loadGsiScript()
-      .then(() => {
-        if (!alive || !googleMountRef.current) return;
-        window.google.accounts.id.initialize({
-          client_id: googleClientId,
-          auto_select: false,
-          callback: (resp: { credential: string }) =>
-            loginWithGoogleRef.current(resp.credential, rememberMeRef.current),
-        });
-        const hostWidth = googleMountRef.current.parentElement?.offsetWidth || 200;
-        window.google.accounts.id.renderButton(googleMountRef.current, {
-          theme: 'outline',
-          size: 'large',
-          text: 'continue_with',
-          shape: 'rectangular',
-          width: Math.min(400, Math.max(50, hostWidth)),
-        });
-      })
-      .catch(() => {
-        if (alive) setGoogleGsiUnavailable(true);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [googleClientId]);
-
-  const loginWithGoogleRef = useRef(loginWithGoogle);
-  loginWithGoogleRef.current = loginWithGoogle;
   const loginWithGithubRef = useRef(loginWithGithub);
   loginWithGithubRef.current = loginWithGithub;
   const githubCallbackHandled = useRef(false);
@@ -335,29 +263,12 @@ const LoginPage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="relative h-11 w-full overflow-hidden rounded-xl border border-outline bg-card shadow-sm transition-colors hover:bg-surface-low">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2.5 text-body-md font-semibold text-ink"
-                >
-                  <GoogleIcon />
-                  <span>Đăng nhập với Google</span>
-                </span>
-                <div
-                  ref={googleMountRef}
-                  className={`absolute inset-0 flex items-start justify-center ${googleClientId ? 'opacity-0' : 'hidden'} [&_iframe]:h-11`}
-                />
-                {(!googleClientId || googleGsiUnavailable) && (
-                  <button
-                    type="button"
-                    aria-label="Đăng nhập với Google"
-                    className="absolute inset-0 h-full w-full cursor-pointer rounded-xl border-0 bg-transparent text-[1px] text-transparent"
-                    onClick={handleGoogleUnavailable}
-                  >
-                    Đăng nhập với Google
-                  </button>
-                )}
-              </div>
+              <GoogleSignInButton
+                clientId={googleClientId}
+                label="Đăng nhập với Google"
+                onCredential={(credential) => void loginWithGoogle(credential, rememberMeRef.current)}
+                onUnavailable={handleGoogleUnavailable}
+              />
 
               <button
                 type="button"
