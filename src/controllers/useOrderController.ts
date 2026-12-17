@@ -106,7 +106,7 @@ export const useOrderController = () => {
   const fetchAllOrders = useCallback(async () => {
     try {
       const res = await OrderService.getAllOrders();
-      setAllOrders(res.data.data!);
+      setAllOrders(res.data.data?.content ?? []);
     } catch (e: any) {
       setError(e.response?.data?.message || 'Không tải được danh sách đơn hàng');
     }

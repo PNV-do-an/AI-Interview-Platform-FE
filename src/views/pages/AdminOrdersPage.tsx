@@ -32,8 +32,8 @@ const AdminOrdersPage: React.FC = () => {
     setLoading(true);
     setError('');
     try {
-      const res = await OrderService.getAllOrders();
-      setOrders(res.data.data ?? []);
+      const res = await OrderService.getAllOrders({ page: 0, size: 100 });
+      setOrders(res.data.data?.content ?? []);
     } catch (e: any) {
       setError(e?.response?.data?.message || 'Không tải được danh sách đơn hàng.');
     } finally {
