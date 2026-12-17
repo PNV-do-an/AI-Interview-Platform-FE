@@ -157,7 +157,7 @@ const CandidateAccountPage: React.FC = () => {
   const [sessionsError, setSessionsError] = useState('');
   const [busyId, setBusyId] = useState<number | 'all' | 'this' | null>(null);
 
-  const [notify, setNotify] = useState({ aiMatch: true, reminder: true, newsletter: false, visible: true });
+  const [notify, setNotify] = useState({ aiMatch: true, newsletter: false, visible: true });
 
   const [twoFa, setTwoFa] = useState<{ loading: boolean; enabled: boolean; error: string }>({
     loading: true, enabled: false, error: '',
@@ -823,13 +823,6 @@ const CandidateAccountPage: React.FC = () => {
                 description="Gửi ngay khi hệ thống tìm thấy cơ hội khớp trên 80% hồ sơ của bạn."
                 checked={notify.aiMatch}
                 onChange={v => setNotify(n => ({ ...n, aiMatch: v }))}
-              />
-              <span className="h-px bg-slate-200" />
-              <ToggleRow
-                title="Nhắc lịch phỏng vấn trước 24h & 2h"
-                description="Gửi thông báo nhắc qua Email và tin nhắn kèm đường link phòng họp."
-                checked={notify.reminder}
-                onChange={v => setNotify(n => ({ ...n, reminder: v }))}
               />
               <span className="h-px bg-slate-200" />
               <ToggleRow

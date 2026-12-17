@@ -958,7 +958,7 @@ const ActivityTab: React.FC<{
         <EmptyBlock
           icon="timeline"
           title="Chưa có hoạt động nào"
-          description="Tài khoản này chưa nộp đơn, chưa tham gia phiên luyện tập và chưa đặt lịch phỏng vấn."
+           description="Tài khoản này chưa nộp đơn hoặc tham gia phiên luyện tập."
         />
       ) : (
         <div className="relative pl-6 flex flex-col gap-space-lg before:content-[''] before:absolute before:left-2 before:top-2 before:bottom-2 before:w-0.5 before:bg-surface-container-high">

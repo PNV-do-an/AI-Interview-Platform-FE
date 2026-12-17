@@ -11,7 +11,6 @@ export const CANDIDATE_NAV_ITEMS: PortalNavItem[] = [
   { to: '/dashboard', label: 'Tổng quan', end: true },
   { to: '/jobs', label: 'Tìm việc làm' },
   { to: '/my-applications', label: 'Đơn ứng tuyển' },
-  { to: '/my-interviews', label: 'Lịch phỏng vấn' },
   { to: '/mock-interviews', label: 'Luyện AI' },
   { to: '/study', label: 'Ôn tập' },
   { to: '/cv-builder', label: 'Tạo CV' },
@@ -34,7 +33,6 @@ export const CANDIDATE_FOOTER_GROUPS = [
     links: [
       { label: 'Tìm việc làm', to: '/jobs' },
       { label: 'Đơn ứng tuyển', to: '/my-applications' },
-      { label: 'Lịch phỏng vấn', to: '/my-interviews' },
       { label: 'Luyện phỏng vấn AI', to: '/mock-interviews' },
     ],
   },
