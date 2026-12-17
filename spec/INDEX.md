@@ -109,3 +109,5 @@ Guard route (`App.tsx`): `/admin/job-approvals*`, `/admin/packages`, `/admin/fee
 **Feature `study-api-data-ux` (2026-12-06)** — `/study` và `/study/:id` dùng đầy đủ Study contract hiện tại: skill options từ CV và skill nhập tay, payload `skills`, metadata program/topic/question, summary AI, history, study log, evaluation criteria, trạng thái loading/error/empty và phân trang. Chi tiết tại `spec/features/study-api-data-ux.md`.
 
 - [BL-04: Đặt lại mật khẩu từ tài khoản](features/profile-password-reset.md) — component dùng chung cho các trang tài khoản.
+
+- [BL-01: Bộ tiêu chí theo dạng câu hỏi](features/admin-archetype-rubrics.md) ? Admin-only; thay toàn bộ studio tĩnh/persona tuyển dụng bằng cấu hình API thật; Study hiển thị phiên bản, mức luyện tập, trọng số và đóng góp khi có dữ liệu.

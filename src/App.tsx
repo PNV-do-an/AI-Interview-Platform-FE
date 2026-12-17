@@ -180,7 +180,6 @@ const App: React.FC = () => {
               <Route element={<ProtectedRoute allowedRoles={['ROLE_ADMIN', 'ROLE_STAFF']} />}>
                 {/* Rubric Studio + Hiring Analytics không có trong bộ mockup admin 2026-10-21:
                     giữ route, mở bằng link trong màn Cấu hình AI / Tổng quan chứ không có item sidebar. */}
-                <Route path="/admin/rubrics" element={<RubricStudioPage />} />
                 <Route path="/admin/analytics" element={<HiringAnalyticsPage />} />
               </Route>
             </Route>
@@ -196,13 +195,14 @@ const App: React.FC = () => {
                 <Route path="/admin/job-approvals/:id" element={<JobReviewDetailPage />} />
                 <Route path="/admin/packages" element={<PackageManagementPage />} />
                 <Route path="/admin/feedback" element={<AdminFeedbackPage />} />
+                <Route path="/admin/withdrawals" element={<AdminWithdrawalsPage />} />
               </Route>
 
               <Route element={<ProtectedRoute allowedRoles={['ROLE_ADMIN']} />}>
                 <Route path="/admin/dashboard" element={<AdminDashboardPage />} />
+                <Route path="/admin/rubrics" element={<RubricStudioPage />} />
                 <Route path="/admin/payment-metrics" element={<AdminPaymentMetricsPage />} />
             <Route path="/admin/orders" element={<AdminOrdersPage />} />
-            <Route path="/admin/withdrawals" element={<AdminWithdrawalsPage />} />
             <Route path="/admin/positions" element={<AdminPositionsPage />} />
                 <Route path="/admin/users" element={<AdminUserManagementPage />} />
                 <Route path="/admin/users/:id" element={<AdminUserDetailPage />} />

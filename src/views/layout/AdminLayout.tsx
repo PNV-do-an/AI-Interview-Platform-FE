@@ -55,6 +55,7 @@ const NAV: { title: string; items: AdminNavItem[] }[] = [
       { to: '/admin/categories', label: 'Danh mục & Ngành nghề', icon: 'layers', roles: ['ROLE_ADMIN'] },
       { to: '/admin/study-content', label: 'Question Bank & Taxonomy', icon: 'quiz', roles: ['ROLE_ADMIN'] },
       { to: '/admin/cv-templates', label: 'Mẫu CV', icon: 'description', roles: ['ROLE_ADMIN'] },
+      { to: '/admin/rubrics', label: 'Bộ tiêu chí chấm điểm', icon: 'grading', roles: ['ROLE_ADMIN'] },
       { to: '/admin/settings', label: 'Cấu hình & AI Engine', icon: 'tune', roles: ['ROLE_ADMIN'] },
       { to: '/admin/ai-pricing', label: 'Bảng giá AI', icon: 'price_check', roles: ['ROLE_ADMIN'] },
       { to: '/admin/account', label: 'Tài khoản quản trị', icon: 'manage_accounts', roles: ['ROLE_ADMIN'] },
@@ -64,7 +65,7 @@ const NAV: { title: string; items: AdminNavItem[] }[] = [
     title: 'Vận hành dịch vụ',
     items: [
       { to: '/admin/orders', label: 'Đơn hàng', icon: 'receipt_long', roles: ['ROLE_ADMIN', 'ROLE_STAFF'] },
-      { to: '/admin/withdrawals', label: 'Yêu cầu rút tiền', icon: 'account_balance', roles: ['ROLE_ADMIN'] },
+      { to: '/admin/withdrawals', label: 'Yêu cầu rút tiền', icon: 'account_balance', roles: ['ROLE_STAFF'] },
       { to: '/admin/packages', label: 'Gói dịch vụ', icon: 'inventory_2', roles: ['ROLE_ADMIN'] },
       { to: '/admin/feedback', label: 'Đánh giá & Báo lỗi', icon: 'star', roles: ['ROLE_ADMIN', 'ROLE_STAFF'] },
     ],
@@ -97,6 +98,7 @@ const AdminLayout: React.FC = () => {
   const [pendingJd, setPendingJd] = useState<number | null>(null);
   const [query, setQuery] = useState('');
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
 
   const role = user?.role ?? '';
   const isAdmin = role === 'ROLE_ADMIN';
@@ -147,6 +149,7 @@ const AdminLayout: React.FC = () => {
   // Close the mobile drawer on navigation (desktop aside is unaffected).
   useEffect(() => {
     setDrawerOpen(false);
+    setAccountMenuOpen(false);
   }, [location.pathname]);
 
   const sidebar = (
@@ -229,7 +232,7 @@ const AdminLayout: React.FC = () => {
       </div>
 
       <div className="p-space-md border-t border-surface-container bg-surface-container-low flex flex-col gap-space-sm">
-        <div className="flex items-center gap-space-sm p-2 rounded-xl bg-surface-container-lowest shadow-sm">
+        <div className="hidden flex items-center gap-space-sm p-2 rounded-xl bg-surface-container-lowest shadow-sm">
           <div className="w-9 h-9 rounded-full bg-primary flex items-center justify-center text-on-primary font-bold text-sm shrink-0">
             {initials}
           </div>
@@ -326,9 +329,13 @@ const AdminLayout: React.FC = () => {
               <span className="material-symbols-outlined text-[20px]" aria-hidden="true">{isAdmin ? 'receipt_long' : 'fact_check'}</span>
             </Link>
             {isAdmin ? (
-              <Link
-                to="/admin/account"
-                className="flex items-center gap-space-sm pl-space-xs cursor-pointer hover:opacity-90 transition-opacity no-underline"
+              <div className="relative">
+              <button
+                type="button"
+                aria-label="Mở thông tin tài khoản quản trị"
+                aria-expanded={accountMenuOpen}
+                onClick={() => setAccountMenuOpen((open) => !open)}
+                className="flex items-center gap-space-sm border-0 bg-transparent pl-space-xs cursor-pointer hover:opacity-90 transition-opacity"
               >
                 <span className="w-9 h-9 rounded-xl bg-primary-container text-on-primary flex items-center justify-center font-mono font-bold text-xs shadow-sm">
                   {initials}
@@ -342,7 +349,29 @@ const AdminLayout: React.FC = () => {
                   </span>
                 </span>
                 <span className="material-symbols-outlined text-on-surface-variant text-[18px]" aria-hidden="true">expand_more</span>
-              </Link>
+              </button>
+              {accountMenuOpen && (
+                <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-outline-variant bg-surface-container-lowest p-2 shadow-xl">
+                  <div className="border-b border-outline-variant/60 px-3 py-2">
+                    <p className="m-0 truncate text-ds-label-md font-semibold text-on-surface">{user?.fullName || 'Quản trị viên'}</p>
+                    <p className="m-0 truncate text-ds-label-sm text-on-surface-variant">{user?.email}</p>
+                    <p className="m-0 text-ds-label-sm font-semibold text-primary">{ROLE_LABEL[role] ?? 'Quản trị viên'}</p>
+                  </div>
+                  <Link to="/admin/account" onClick={() => setAccountMenuOpen(false)} className="mt-1 flex items-center gap-2 rounded-lg px-3 py-2 text-ds-body-sm text-on-surface no-underline hover:bg-surface-container-low">
+                    <span className="material-symbols-outlined text-[18px]">manage_accounts</span>
+                    Tài khoản quản trị
+                  </Link>
+                  <Link to="/bug-reports" onClick={() => setAccountMenuOpen(false)} className="flex items-center gap-2 rounded-lg px-3 py-2 text-ds-body-sm text-on-surface no-underline hover:bg-surface-container-low">
+                    <span className="material-symbols-outlined text-[18px]">help</span>
+                    Hỗ trợ kỹ thuật
+                  </Link>
+                  <button type="button" onClick={() => { logout(); navigate('/login'); }} className="flex w-full items-center gap-2 rounded-lg border-0 bg-transparent px-3 py-2 text-left text-ds-body-sm text-error hover:bg-error-container">
+                    <span className="material-symbols-outlined text-[18px]">logout</span>
+                    Đăng xuất
+                  </button>
+                </div>
+              )}
+              </div>
             ) : (
               <div className="flex items-center gap-space-sm pl-space-xs">
                 <span className="w-9 h-9 rounded-xl bg-secondary-container text-on-secondary-container flex items-center justify-center font-mono font-bold text-xs">
