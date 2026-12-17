@@ -12,6 +12,8 @@ import { useStudyController } from '../../controllers/useStudyController';
 import { useAuth } from '../../context/AuthContext';
 import {
   AnswerEvaluationResponse,
+  AnswerCriterion,
+  RubricEvaluationMetadata,
   ARCHETYPE_LABELS,
   DIFFICULTY_LABELS,
   PROGRAM_STATUS_LABELS,
@@ -37,6 +39,41 @@ const TYPE_CHIP: Record<string, string> = {
   ESSAY: 'bg-teal-100/40 text-teal-700',
 };
 
+function getAnswerFailureMessage(error: any): string {
+  const detail = error?.response?.data?.detail;
+  const status = detail?.providerStatus;
+  const errorType = detail?.providerErrorType;
+  const errorCode = String(detail?.providerErrorCode ?? '').toUpperCase();
+
+  if (status === 429 || errorCode.includes('RESOURCE_EXHAUSTED')) {
+    return 'AI đang nhận quá nhiều yêu cầu. Vui lòng thử lại sau.';
+  }
+  if (status === 503 || errorCode === 'UNAVAILABLE') {
+    return 'Dịch vụ AI đang quá tải. Vui lòng thử lại sau.';
+  }
+  if (errorType === 'NETWORK_OR_TIMEOUT') {
+    return 'Không thể kết nối dịch vụ AI. Vui lòng thử lại sau.';
+  }
+  return 'Không đánh giá được câu trả lời. Vui lòng thử lại sau.';
+}
+
+export function RubricEvaluationDetails({ evaluation }: { evaluation: RubricEvaluationMetadata & { criteria?: AnswerCriterion[] } }) {
+  return <div className="flex flex-col gap-1 text-ds-body-sm">
+    {evaluation.classification && <span className="font-semibold text-primary">Mức luyện tập: {evaluation.classification}</span>}
+    <div className="flex flex-wrap gap-2 text-on-surface-variant">
+      {evaluation.rubricArchetype && <span>Dạng câu hỏi: {ARCHETYPE_LABELS[evaluation.rubricArchetype] ?? evaluation.rubricArchetype}</span>}
+      {evaluation.rubricRevision != null && <span>Bộ tiêu chí phiên bản {evaluation.rubricRevision}</span>}
+    </div>
+    {(evaluation.criteria ?? []).map((criterion, index) => <div key={criterion.criterionId ?? `${criterion.name}-${index}`} className="flex flex-wrap items-baseline gap-2">
+      <span className="font-semibold text-on-surface">{criterion.name}</span>
+      {criterion.score != null && <span className="font-semibold text-primary">{criterion.score.toFixed(1)}{criterion.maxScore != null ? `/${criterion.maxScore}` : ''}</span>}
+      {criterion.weight != null && <span>Trọng số: {criterion.weight}%</span>}
+      {criterion.contribution != null && <span>Đóng góp: {criterion.contribution.toFixed(2)}/10</span>}
+      {criterion.comment && <span className="basis-full text-on-surface-variant">{criterion.comment}</span>}
+    </div>)}
+  </div>;
+}
+
 const StudyProgramDetailPage = () => {
   const { id } = useParams();
   const programId = Number(id);
@@ -50,7 +87,8 @@ const StudyProgramDetailPage = () => {
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [evaluations, setEvaluations] = useState<Record<number, AnswerEvaluationResponse>>({});
   const [submittingId, setSubmittingId] = useState<number | null>(null);
-  const [answerError, setAnswerError] = useState('');
+  const [answerErrors, setAnswerErrors] = useState<Record<number, string>>({});
+  const [activeQuestion, setActiveQuestion] = useState<QuestionResponse | null>(null);
 
   useEffect(() => {
     if (user?.role === 'ROLE_USER' && Number.isFinite(programId)) {
@@ -58,6 +96,7 @@ const StudyProgramDetailPage = () => {
       setActiveTopicId(null);
       setAnswers({});
       setEvaluations({});
+      setAnswerErrors({});
       void fetchProgram(programId);
       void fetchTopics(programId);
       void fetchSummary(programId);
@@ -66,15 +105,19 @@ const StudyProgramDetailPage = () => {
   }, [fetchProgram, fetchStudyLog, fetchSummary, fetchTopics, programId, resetStudy, user]);
 
   const loadQuestions = useCallback(async (topicId: number, nextPage: number) => {
-    setAnswerError('');
+    setAnswerErrors({});
     await fetchQuestions(topicId, nextPage, PAGE_SIZE);
   }, [fetchQuestions]);
 
-  const selectTopic = (topicId: number) => {
+  const selectTopic = async (topicId: number) => {
+    setActiveQuestion(null);
     setActiveTopicId(topicId);
     setAnswers({});
     setEvaluations({});
-    void loadQuestions(topicId, 0);
+    setAnswerErrors({});
+    const result = await fetchQuestions(topicId, 0, PAGE_SIZE);
+    const firstQuestion = result?.content[0];
+    if (firstQuestion) setActiveQuestion(firstQuestion);
   };
 
   const onPage = (nextPage: number) => {
@@ -85,15 +128,34 @@ const StudyProgramDetailPage = () => {
     const answer = (answers[question.id] ?? '').trim();
     if (!answer || submittingId !== null) return;
     setSubmittingId(question.id);
-    setAnswerError('');
-    const result = await submitAnswer(topicId, question.id, answer);
-    setSubmittingId(null);
-    if (result) {
-      setEvaluations((prev) => ({ ...prev, [question.id]: result }));
-    } else {
-      setAnswerError('Không đánh giá được câu trả lời — thử lại sau.');
+    setAnswerErrors((prev) => {
+      const next = { ...prev };
+      delete next[question.id];
+      return next;
+    });
+    try {
+      const result = await submitAnswer(topicId, question.id, answer);
+      if (result) {
+        setEvaluations((prev) => ({ ...prev, [question.id]: result }));
+      }
+    } catch (e: any) {
+      setAnswerErrors((prev) => ({
+        ...prev,
+        [question.id]: getAnswerFailureMessage(e),
+      }));
+    } finally {
+      setSubmittingId(null);
     }
   };
+
+  useEffect(() => {
+    if (!activeQuestion) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && submittingId === null) setActiveQuestion(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeQuestion, submittingId]);
 
   if (!user || user.role !== 'ROLE_USER') {
     return (
@@ -180,7 +242,7 @@ const StudyProgramDetailPage = () => {
                     key={topic.id}
                     type="button"
                     aria-pressed={active}
-                    onClick={() => selectTopic(topic.id)}
+                    onClick={() => void selectTopic(topic.id)}
                     className={`flex min-h-11 cursor-pointer flex-col gap-1 rounded-lg border-0 p-space-md text-left transition-colors ${
                       active ? 'bg-primary text-on-primary' : `${SOFT} hover:bg-slate-200`
                     }`}
@@ -231,14 +293,9 @@ const StudyProgramDetailPage = () => {
             <span className={note}>Chủ đề này chưa có câu hỏi nào.</span>
           ) : (
             <>
-              {answerError && (
-                <p role="alert" aria-live="assertive" className="m-0 flex items-center gap-2 rounded-lg bg-red-100 px-4 py-3 text-ds-body-md text-red-700">
-                  <span className={`${ICON} text-[18px]`} aria-hidden="true">error</span>
-                  {answerError}
-                </p>
-              )}
               {questions?.content.map((q) => {
                 const evaluation = evaluations[q.id];
+                const questionError = answerErrors[q.id];
                 return (
                   <div key={q.id} className="flex flex-col gap-space-sm rounded-xl border border-surface-container-high p-space-md">
                     <div className="flex flex-wrap items-center gap-space-xs">
@@ -250,113 +307,13 @@ const StudyProgramDetailPage = () => {
                     </div>
                     <p className="m-0 text-ds-body-md leading-relaxed text-slate-900">{q.questionText}</p>
 
-                    {q.questionType === 'MCQ' && q.options.length > 0 ? (
-                      <div className="flex flex-col gap-space-xs" role="radiogroup" aria-label={`Đáp án câu ${q.id}`}>
-                        {q.options.map((opt) => (
-                          <label
-                            key={opt.key}
-                            className={`flex min-h-11 cursor-pointer items-center gap-space-sm rounded-lg border p-space-sm text-ds-body-md ${
-                              answers[q.id] === opt.key
-                                ? 'border-primary bg-primary/5 text-slate-900'
-                                : 'border-surface-container-high text-slate-600'
-                            }`}
-                          >
-                            <input
-                              type="radio"
-                              name={`question-${q.id}`}
-                              value={opt.key}
-                              checked={answers[q.id] === opt.key}
-                              onChange={() => setAnswers((prev) => ({ ...prev, [q.id]: opt.key }))}
-                              className="h-4 w-4 accent-[#3525cd]"
-                            />
-                            <span>
-                              <span className="font-semibold">{opt.key}.</span> {opt.text}
-                            </span>
-                          </label>
-                        ))}
-                      </div>
-                    ) : (
-                      <label className="flex flex-col gap-space-xs" htmlFor={`answer-${q.id}`}>
-                        <span className="text-ds-label-md font-semibold text-slate-900">Câu trả lời</span>
-                        <textarea
-                          id={`answer-${q.id}`}
-                          className={`${adminInputClass} h-auto min-h-[96px] resize-y py-space-sm leading-relaxed`}
-                          value={answers[q.id] ?? ''}
-                          onChange={(e) => setAnswers((prev) => ({ ...prev, [q.id]: e.target.value }))}
-                          placeholder="Nhập câu trả lời của bạn..."
-                        />
-                      </label>
-                    )}
-
-                    {!evaluation && (
-                      <button
-                        type="button"
-                        className={adminButton('primary', 'h-11 self-start')}
-                        disabled={!((answers[q.id] ?? '').trim()) || submittingId !== null || loading}
-                        onClick={() => void handleSubmit(activeTopicId as number, q)}
-                      >
-                        <span className={`${ICON} text-[18px]`} aria-hidden="true">
-                          {submittingId === q.id ? 'progress_activity' : 'send'}
-                        </span>
-                        {submittingId === q.id ? 'Đang chấm...' : 'Nộp câu trả lời'}
+                    <div className="flex flex-wrap items-center justify-between gap-space-sm">
+                      <span className={note}>{evaluation ? `Đã nhận xét · ${evaluation.score == null ? '—' : `${evaluation.score.toFixed(1)} điểm`}` : 'Mở khung trả lời để gửi và nhận nhận xét'}</span>
+                      <button type="button" className={adminButton(evaluation ? 'soft' : 'primary', 'min-h-11')} onClick={() => setActiveQuestion(q)}>
+                        <span className={`${ICON} text-[18px]`} aria-hidden="true">{evaluation ? 'visibility' : 'edit_note'}</span>
+                        {evaluation ? 'Xem nhận xét' : 'Trả lời câu hỏi'}
                       </button>
-                    )}
-
-                    {evaluation && (
-                      <div className="flex flex-col gap-space-sm rounded-lg bg-slate-50 p-space-md">
-                        <div className="flex flex-wrap items-center gap-space-sm">
-                          <span className="text-ds-headline-sm font-bold text-primary tabular-nums">Điểm: {evaluation.score == null ? '—' : evaluation.score.toFixed(1)}</span>
-                          {evaluation.isCorrect != null && (
-                            <span className={`rounded-full px-2.5 py-0.5 text-ds-label-sm font-bold ${
-                              evaluation.isCorrect ? 'bg-teal-100/40 text-teal-700' : 'bg-red-100/50 text-error'
-                            }`}>
-                              {evaluation.isCorrect ? 'Đúng' : 'Sai'}
-                            </span>
-                          )}
-                        </div>
-                        {(evaluation.criteria ?? []).length > 0 && <div className="flex flex-col gap-1">
-                          <span className="text-ds-label-sm font-semibold uppercase tracking-wider text-slate-600">Điểm theo tiêu chí</span>
-                          {(evaluation.criteria ?? []).map((criterion, index) => <div key={`${criterion.name}-${index}`} className="flex flex-wrap items-baseline gap-2 text-ds-body-sm">
-                            <span className="font-semibold text-slate-900">{criterion.name}</span>
-                            {criterion.score != null && <span className="font-semibold text-primary">{criterion.score.toFixed(1)}{criterion.maxScore != null ? `/${criterion.maxScore.toFixed(1)}` : ''}</span>}
-                            {criterion.comment && <span className="basis-full text-slate-600">{criterion.comment}</span>}
-                          </div>)}
-                        </div>}
-                        {evaluation.feedback && <span className="text-ds-body-md text-slate-900">{evaluation.feedback}</span>}
-                        {evaluation.modelAnswer && (
-                          <div className="flex flex-col gap-1">
-                            <span className="text-ds-label-sm font-semibold uppercase tracking-wider text-slate-600">Đáp án mẫu</span>
-                            <span className="whitespace-pre-wrap text-ds-body-sm leading-relaxed text-slate-600">{evaluation.modelAnswer}</span>
-                          </div>
-                        )}
-                        {evaluation.explanation && (
-                          <div className="flex flex-col gap-1">
-                            <span className="text-ds-label-sm font-semibold uppercase tracking-wider text-slate-600">Giải thích</span>
-                            <span className="whitespace-pre-wrap text-ds-body-sm leading-relaxed text-slate-600">{evaluation.explanation}</span>
-                          </div>
-                        )}
-                        {(evaluation.strengths ?? []).length > 0 && (
-                          <div className="flex flex-col gap-1">
-                            <span className="text-ds-label-sm font-semibold uppercase tracking-wider text-teal-700">Điểm mạnh</span>
-                            <ul className="m-0 list-disc pl-5 text-ds-body-sm text-slate-600">
-                            {(evaluation.strengths ?? []).map((s, i) => (
-                                <li key={i} className="mb-0.5">{s}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                        {(evaluation.improvements ?? []).length > 0 && (
-                          <div className="flex flex-col gap-1">
-                            <span className="text-ds-label-sm font-semibold uppercase tracking-wider text-error">Cần cải thiện</span>
-                            <ul className="m-0 list-disc pl-5 text-ds-body-sm text-slate-600">
-                            {(evaluation.improvements ?? []).map((s, i) => (
-                                <li key={i} className="mb-0.5">{s}</li>
-                              ))}
-                            </ul>
-                          </div>
-                        )}
-                      </div>
-                    )}
+                    </div>
                   </div>
                 );
               })}
@@ -372,6 +329,26 @@ const StudyProgramDetailPage = () => {
           )}
         </section>
       </div>
+
+      {activeQuestion && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-3 sm:p-6" onMouseDown={(event) => { if (event.target === event.currentTarget && submittingId === null) setActiveQuestion(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="answer-dialog-title" className="flex max-h-[min(90dvh,900px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl bg-white shadow-2xl">
+            <header className="flex items-start justify-between gap-4 border-b border-surface-container-high px-5 py-4 sm:px-7">
+              <div className="flex flex-col gap-1"><span className="text-ds-label-sm font-semibold text-primary">{QUESTION_TYPE_LABELS[activeQuestion.questionType] ?? activeQuestion.questionType}{activeQuestion.skillTag ? ` · ${activeQuestion.skillTag}` : ''}</span><h2 id="answer-dialog-title" className="m-0 text-ds-headline-md text-slate-900">Trả lời câu hỏi</h2></div>
+              <button type="button" aria-label="Đóng hộp trả lời" disabled={submittingId !== null} onClick={() => setActiveQuestion(null)} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-slate-600 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary disabled:opacity-50"><span className={ICON} aria-hidden="true">close</span></button>
+            </header>
+            <div className="flex flex-col gap-space-md overflow-y-auto px-5 py-5 sm:px-7">
+              <p className="m-0 whitespace-pre-wrap text-ds-body-md leading-relaxed text-slate-900">{activeQuestion.questionText}</p>
+              {answerErrors[activeQuestion.id] && <div role="alert" aria-live="assertive" className="rounded-lg bg-red-100 px-3 py-2 text-ds-body-sm text-red-700">{answerErrors[activeQuestion.id]}</div>}
+              {activeQuestion.questionType === 'MCQ' && activeQuestion.options.length > 0 ? <div className="flex flex-col gap-space-xs" role="radiogroup" aria-label="Chọn đáp án">
+                {activeQuestion.options.map((opt) => <label key={opt.key} className={`flex min-h-11 cursor-pointer items-center gap-space-sm rounded-lg border p-space-sm text-ds-body-md ${answers[activeQuestion.id] === opt.key ? 'border-primary bg-primary/5 text-slate-900' : 'border-surface-container-high text-slate-600'}`}><input type="radio" name={`question-${activeQuestion.id}`} value={opt.key} checked={answers[activeQuestion.id] === opt.key} onChange={() => setAnswers((prev) => ({ ...prev, [activeQuestion.id]: opt.key }))} className="h-4 w-4 accent-[#3525cd]" /><span><strong>{opt.key}.</strong> {opt.text}</span></label>)}
+              </div> : <label className="flex flex-col gap-space-xs" htmlFor={`answer-${activeQuestion.id}`}><span className="text-ds-label-md font-semibold text-slate-900">Câu trả lời</span><textarea id={`answer-${activeQuestion.id}`} autoFocus className={`${adminInputClass} h-auto min-h-[160px] resize-y py-space-sm leading-relaxed`} value={answers[activeQuestion.id] ?? ''} onChange={(event) => setAnswers((prev) => ({ ...prev, [activeQuestion.id]: event.target.value }))} placeholder="Nhập câu trả lời của bạn..." /></label>}
+              {evaluations[activeQuestion.id] && (() => { const evaluation = evaluations[activeQuestion.id]; return <div aria-live="polite" className="flex flex-col gap-space-sm rounded-xl border border-teal-200 bg-teal-50/70 p-space-md"><div className="flex flex-wrap items-center gap-space-sm"><span className="text-ds-headline-sm font-bold text-primary">Điểm: {evaluation.score == null ? '—' : evaluation.score.toFixed(1)}</span>{activeQuestion.questionType === 'MCQ' && evaluation.isCorrect != null && <span className={`rounded-full px-2.5 py-0.5 text-ds-label-sm font-bold ${evaluation.isCorrect ? 'bg-teal-100 text-teal-700' : 'bg-red-100 text-error'}`}>{evaluation.isCorrect ? 'Đúng' : 'Sai'}</span>}</div><RubricEvaluationDetails evaluation={evaluation} />{evaluation.feedback && <p className="m-0 whitespace-pre-wrap text-ds-body-md text-slate-900">{evaluation.feedback}</p>}{evaluation.modelAnswer && <div><strong className="text-ds-label-sm text-slate-700">Đáp án mẫu</strong><p className="m-0 whitespace-pre-wrap text-ds-body-sm text-slate-600">{evaluation.modelAnswer}</p></div>}{evaluation.explanation && <div><strong className="text-ds-label-sm text-slate-700">Giải thích</strong><p className="m-0 whitespace-pre-wrap text-ds-body-sm text-slate-600">{evaluation.explanation}</p></div>}{(evaluation.strengths ?? []).length > 0 && <div><strong className="text-ds-label-sm text-teal-700">Điểm mạnh</strong><ul className="m-0 list-disc pl-5 text-ds-body-sm text-slate-600">{evaluation.strengths.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}{(evaluation.improvements ?? []).length > 0 && <div><strong className="text-ds-label-sm text-error">Cần cải thiện</strong><ul className="m-0 list-disc pl-5 text-ds-body-sm text-slate-600">{evaluation.improvements.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}</div>; })()}
+            </div>
+            {!evaluations[activeQuestion.id] && <footer className="flex flex-wrap justify-end gap-space-sm border-t border-surface-container-high px-5 py-4 sm:px-7"><button type="button" className={adminButton('ghost', 'min-h-11')} disabled={submittingId !== null} onClick={() => setActiveQuestion(null)}>Để sau</button><button type="button" className={adminButton('primary', 'min-h-11')} disabled={!((answers[activeQuestion.id] ?? '').trim()) || submittingId !== null || loading} onClick={() => activeTopicId !== null && void handleSubmit(activeTopicId, activeQuestion)}><span className={`${ICON} text-[18px] ${submittingId === activeQuestion.id ? 'animate-spin' : ''}`} aria-hidden="true">{submittingId === activeQuestion.id ? 'progress_activity' : 'send'}</span>{submittingId === activeQuestion.id ? 'Đang chấm...' : 'Gửi câu trả lời'}</button></footer>}
+          </section>
+        </div>
+      )}
 
       <section className={`${CARD} flex flex-col gap-space-md p-space-lg`}>
         <div className="flex items-center justify-between gap-space-sm border-b border-surface-container-high pb-space-sm">
@@ -404,6 +381,7 @@ const StudyProgramDetailPage = () => {
           <div className="flex flex-wrap items-center gap-space-xs"><strong className="text-ds-body-md text-slate-900">{topic.title}</strong>{topic.skillName && <span className="text-ds-label-sm text-slate-500">{topic.skillName}</span>}</div>
           {topic.questions.map((item) => <div key={item.questionId} className="rounded-lg border border-surface-container-high p-space-sm">
             <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-ds-body-sm text-slate-900">{item.questionText}</span><span className="font-semibold text-primary">{item.score == null ? '—' : item.score.toFixed(1)}</span></div>
+            <RubricEvaluationDetails evaluation={item} />
             <span className="text-ds-label-sm text-slate-500">{item.attemptCount ?? 0} lần thử{item.archetype ? ` · ${ARCHETYPE_LABELS[item.archetype]}` : ''}</span>
           </div>)}
         </div>)}
