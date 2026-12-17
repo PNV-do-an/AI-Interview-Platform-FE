@@ -171,6 +171,20 @@ const AdminUserDetailPage: React.FC = () => {
     loadHistory(0);
   };
 
+  const submitDisableTwoFactor = async () => {
+    if (!user || !user.twoFactorEnabled) return;
+    const reason = window.prompt('Nhập lý do tắt 2FA từ xa (bắt buộc):', 'Người dùng mất thiết bị xác thực.');
+    if (!reason?.trim()) return;
+    setFlash(null);
+    try {
+      await AdminService.disableUserTwoFactor(user.id, reason.trim());
+      setFlash({ kind: 'success', text: 'Đã tắt 2FA cho tài khoản và ghi nhật ký kiểm toán.' });
+      await reloadDetail();
+    } catch (err) {
+      setFlash({ kind: 'error', text: errorText(err, 'Không tắt được 2FA.') });
+    }
+  };
+
   if (!validId) {
     return (
       <div className="flex flex-col gap-space-md">
@@ -378,6 +392,17 @@ const AdminUserDetailPage: React.FC = () => {
                   <span className={`${ICON} text-[18px]`}>manage_accounts</span>
                   <span>Đổi vai trò</span>
                 </button>
+                {user.twoFactorEnabled && (
+                  <button
+                    type="button"
+                    className={WIDE_BTN('bg-tertiary-container text-on-tertiary-container hover:brightness-95')}
+                    disabled={ctrl.actionLoading}
+                    onClick={() => { void submitDisableTwoFactor(); }}
+                  >
+                    <span className={`${ICON} text-[18px]`}>phonelink_erase</span>
+                    <span>Tắt 2FA từ xa</span>
+                  </button>
+                )}
               </div>
             </div>
 

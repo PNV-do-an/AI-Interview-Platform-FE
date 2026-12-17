@@ -172,10 +172,13 @@ export const useStudyController = () => {
     setLoading(true);
     try {
       const res = await StudyService.getTopicQuestions(topicId, { page, size });
-      setQuestions(res.data.data ?? null);
+      const data = res.data.data ?? null;
+      setQuestions(data);
       setEvaluation(null);
+      return data;
     } catch (e: any) {
       setError(e.response?.data?.message || 'Không tải được câu hỏi');
+      return null;
     } finally {
       setLoading(false);
     }
@@ -189,8 +192,8 @@ export const useStudyController = () => {
       setEvaluation(res.data.data ?? null);
       return res.data.data ?? null;
     } catch (e: any) {
-      setError(e.response?.data?.message || 'Không đánh giá được câu trả lời');
-      return null;
+      setError('');
+      throw e;
     } finally {
       setLoading(false);
     }

@@ -137,9 +137,11 @@ const AdminStudyContentPage: React.FC = () => {
     setError(''); setMessage(''); setGenerating(true);
     try {
       const response = await AdminService.suggestStudySubtopics({ skillKey: newSet.skillKey.trim(), language: newSet.language || 'en' });
-      setSuggestions(response.data.data ?? []);
-      setSelectedSubtopics([]);
-      setMessage('AI đã đề xuất subtopic. Hãy chọn các subtopic muốn sinh bộ câu hỏi.');
+      const nextSuggestions = response.data.data ?? [];
+      setSuggestions(nextSuggestions);
+      // Chọn sẵn toàn bộ suggestion để nút sinh hoạt động ngay sau bước đề xuất.
+      setSelectedSubtopics(nextSuggestions.map((item) => item.key));
+      setMessage('AI đã đề xuất subtopic và đã chọn sẵn. Bạn có thể bỏ chọn mục không cần sinh.');
     } catch (e: any) { setError(e.response?.data?.message || 'Không đề xuất được subtopic.'); }
     finally { setGenerating(false); }
   };
@@ -155,6 +157,7 @@ const AdminStudyContentPage: React.FC = () => {
     const newlyGenerated: AdminQuestionSetResponse[] = [];
     try {
       for (const job of jobs) {
+        setMessage(`Đang sinh question set (${created + 1}/${jobs.length})...`);
         const response = await AdminService.createStudyQuestionSet({
           scope: scope || 'STUDY', skillName: newSet.skillKey.trim(), difficulty: job.level,
           questionType: job.type, language: newSet.language || 'en',
@@ -287,7 +290,7 @@ const AdminStudyContentPage: React.FC = () => {
             <div><p className="mb-1 text-ds-label-md font-semibold">Loại bộ câu hỏi</p><div className="flex flex-wrap gap-2">{TYPES.map((item) => <label key={item} className="flex items-center gap-1 text-ds-body-sm"><input type="checkbox" checked={createTypes.includes(item)} onChange={() => toggleCreateValue(createTypes, item, setCreateTypes)} />{item === 'ESSAY' ? 'Tự luận' : 'Trắc nghiệm'}</label>)}</div></div>
             <div><p className="mb-1 text-ds-label-md font-semibold">Dạng câu hỏi trong mỗi bộ</p><div className="grid grid-cols-2 gap-1">{ARCHETYPES.map((item) => <label key={item.value} className="flex items-center gap-1 text-ds-body-sm"><input type="checkbox" checked={createArchetypes.includes(item.value)} onChange={() => toggleCreateValue(createArchetypes, item.value, setCreateArchetypes)} />{item.label}</label>)}</div></div>
             <p className="m-0 text-ds-body-sm text-slate-500">Số bộ dự kiến: {selectedSubtopics.length * createDifficulties.length * createTypes.length}. Mỗi combination sẽ gọi AI một lần.</p>
-            <button className={adminButton('primary', 'h-10')} disabled={generating || suggestions.length === 0}><span className={`${ICON} text-[17px]`}>{generating ? 'progress_activity' : 'auto_awesome'}</span>{generating ? 'Đang sinh các bộ...' : 'Sinh question set theo ma trận'}</button>
+            <button className={adminButton('primary', 'h-10')} disabled={generating || suggestions.length === 0 || selectedSubtopics.length === 0}><span className={`${ICON} text-[17px]`}>{generating ? 'progress_activity' : 'auto_awesome'}</span>{generating ? 'Đang sinh các bộ...' : 'Sinh question set theo ma trận'}</button>
           </form>
         </AdminCard>
 

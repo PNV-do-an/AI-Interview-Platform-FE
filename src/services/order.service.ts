@@ -1,6 +1,7 @@
 import httpService from './http.service';
 import { ApiResponse } from '../models/Api.model';
 import { Order, OrderRequest, ServicePackage, ServicePackageRequest } from '../models/Order.model';
+import { PagedResponse } from '../models/User.model';
 
 const PACKAGES = '/api/v1/packages';
 const ORDERS = '/api/v1/orders';
@@ -36,8 +37,8 @@ const OrderService = {
   cancelOrder: (id: number) =>
     httpService.post<ApiResponse<Order>>(`${ORDERS}/${id}/cancel`, {}),
 
-  getAllOrders: () =>
-    httpService.get<ApiResponse<Order[]>>(`${ORDERS}/admin/all`),
+  getAllOrders: (params?: { page?: number; size?: number }) =>
+    httpService.get<ApiResponse<PagedResponse<Order>>>(`${ORDERS}/admin/all`, { params }),
 };
 
 export default OrderService;

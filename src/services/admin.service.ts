@@ -93,6 +93,9 @@ const AdminService = {
   changeRole: (id: number, role: Role) =>
     httpService.patch<ApiResponse<UserDetail>>(`${BASE}/users/${id}/role`, { role }),
 
+  disableUserTwoFactor: (id: number, reason: string) =>
+    httpService.patch<ApiResponse<UserDetail>>(`${BASE}/users/${id}/2fa`, { reason }),
+
   getAuditLogs: (params: {
     page?: number;
     size?: number;
