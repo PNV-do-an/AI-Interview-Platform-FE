@@ -78,11 +78,6 @@ const NOTIFICATION_ROWS: { key: FlatKey; icon: string; tone: string; title: stri
     desc: 'Gửi thông báo đẩy và chuông thông báo ngay trong ứng dụng khi có sự kiện mới',
   },
   {
-    key: 'notification.interviewReminderEmail', icon: 'alarm', tone: 'text-primary',
-    title: 'Nhắc lịch phỏng vấn qua Email',
-    desc: 'Tự động gửi email nhắc trước 24 giờ và 1 giờ cho Ứng viên & Nhà tuyển dụng trước buổi phỏng vấn',
-  },
-  {
     key: 'notification.jdDecisionEmail', icon: 'fact_check', tone: 'text-secondary-teal',
     title: 'Thông báo khi JD được duyệt hoặc từ chối',
     desc: 'Gửi thông báo ngay lập tức cho Nhà tuyển dụng khi Quản trị viên duyệt hoặc từ chối tin tuyển dụng',

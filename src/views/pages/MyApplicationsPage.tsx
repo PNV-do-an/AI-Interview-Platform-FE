@@ -6,8 +6,8 @@
  * chuyển kiểu xem thẻ/bảng.
  * TẠM TẮT (24/11/2026): đặt lịch phỏng vấn (`openBooking`/`confirmBooking`) — giữ code, comment lại.
  *
- * Số thật trên màn: totalElements, trạng thái đơn, `score` (điểm sàng lọc), `slot` (giờ phỏng vấn
- * + ghi chú của doanh nghiệp), `createdAt`/`updatedAt`, tên công ty + vị trí, `feedback`,
+ * Số thật trên màn: totalElements, trạng thái đơn, `score` (điểm sàng lọc),
+ * `createdAt`/`updatedAt`, tên công ty + vị trí, `feedback`,
  * tên CV (`profile.cvFileName`).
  * Stepper "Tiến trình xét duyệt" SUY RA từ 6 trạng thái thật của đơn (nộp -> xét -> phỏng vấn -> kết quả),
  * không phải 5 chặng do AI viết.
@@ -15,7 +15,7 @@
  * Sao đổi so với mockup:
  * - "Mã đơn: #APP-2025-089" -> dùng id thật của đơn; "HR Lead: ...", địa chỉ trụ sở, tech stack,
  *   mức lương: BỎ — đơn ứng tuyển không lưu những thông tin đó.
- * - Card "Lưu Lịch Google" / "Vào phòng họp": BỎ — không có link tham gia họp, hiện khung giờ đã đặt.
+ * - Lịch phỏng vấn: ẩn khỏi giao diện; trạng thái đơn và dữ liệu lịch cũ vẫn giữ nguyên.
  * - Dropdown "Vòng tuyển dụng / Thời gian nộp / Sắp xếp": BỎ — BE không nhận bộ lọc/sắp xếp,
  *   tab trạng thái + ô tìm kiếm (client-side, chỉ áp dụng trên trang đang xem) đã đủ.
  * - "+3 đơn trong tháng 10/2025", "92% độ tương thích", "Đạt 88/100", "Tỷ lệ thành công 75%",
@@ -50,7 +50,6 @@ interface TabDef {
 const TAB_DEFS: TabDef[] = [
   { key: 'all', label: 'Tất cả', statuses: null },
   { key: 'review', label: 'Chờ xét duyệt', statuses: ['PENDING'] },
-  { key: 'scheduled', label: 'Hẹn lịch phỏng vấn', statuses: ['SCHEDULED'] },
   { key: 'interviewed', label: 'Đã phỏng vấn', statuses: ['INTERVIEWED'] },
   { key: 'offers', label: 'Đạt yêu cầu & Offer', statuses: ['ACCEPTED'] },
   { key: 'closed', label: 'Đã đóng', statuses: ['REJECTED', 'CANCELLED'] },
@@ -75,9 +74,7 @@ const STATUS_ICON: Record<ApplicationStatus, string> = {
 };
 
 const isClosed = (status: ApplicationStatus) => status === 'REJECTED' || status === 'CANCELLED';
-const slotStart = (app: Application) => parseServerTimestamp(app.slot?.startTime)?.getTime() ?? 0;
-
-/** Tiến trình 4 chặng dẫn xuất từ status + điểm sàng lọc + lịch đã đặt (toàn bộ là số thật). */
+/** Tiến trình 4 chặng dẫn xuất từ status + điểm sàng lọc (toàn bộ là số thật). */
 const stepsOf = (app: Application): Step[] => {
   const reachedInterview = app.status === 'INTERVIEWED' || app.status === 'ACCEPTED';
   return [
@@ -93,7 +90,6 @@ const stepsOf = (app: Application): Step[] => {
     },
     {
       label: '3. Phỏng vấn',
-      meta: app.slot ? fmtServer(app.slot.startTime, 'datetime') : 'Chưa có lịch phỏng vấn',
       state: app.status === 'SCHEDULED' ? 'current' : reachedInterview ? 'done' : 'todo',
     },
     {
@@ -189,31 +185,20 @@ const MyApplicationsPage: React.FC = () => {
     });
   }, [content, tab, query]);
 
-  // Phỏng vấn kế tiếp: khung giờ đã đặt sớm nhất còn hiệu lực trong trang đang tải.
-  const nextInterview = useMemo(() => {
-    const now = Date.now();
-    const upcoming = content
-      .filter((a) => a.slot && slotStart(a) >= now)
-      .sort((a, b) => slotStart(a) - slotStart(b));
-    return upcoming[0] ?? null;
-  }, [content]);
-
-  // Đơn nổi bật: ưu tiên đơn có lịch gần nhất, rồi đơn đang mở, rồi đơn đầu trang.
+  // Đơn nổi bật: ưu tiên đơn đang mở, rồi đơn đầu trang.
   const spotlight = useMemo(() => {
-    if (nextInterview) return nextInterview;
     const open = content.find((a) => !isClosed(a.status));
     return open ?? content[0] ?? null;
-  }, [content, nextInterview]);
+  }, [content]);
 
   const pageCounts = useMemo(() => {
     const pending = content.filter((a) => a.status === 'PENDING').length;
-    const scheduled = content.filter((a) => a.status === 'SCHEDULED').length;
     const accepted = content.filter((a) => a.status === 'ACCEPTED').length;
     const scored = content.filter((a) => a.score != null);
     const avgScore = scored.length
       ? Math.round(scored.reduce((sum, a) => sum + (a.score ?? 0), 0) / scored.length)
       : null;
-    return { pending, scheduled, accepted, avgScore };
+    return { pending, accepted, avgScore };
   }, [content]);
 
   const lastSync = useMemo(() => {
@@ -275,12 +260,12 @@ const MyApplicationsPage: React.FC = () => {
       <CandidatePageHeader
         crumbs={[{ label: 'Trang chủ', to: '/dashboard' }, { label: 'Đơn ứng tuyển' }]}
         title="Đơn ứng tuyển của tôi"
-        subtitle="Theo dõi tiến độ tuyển dụng, lịch phỏng vấn và phản hồi từ các doanh nghiệp theo thời gian thực."
+        subtitle="Theo dõi tiến độ tuyển dụng và phản hồi từ các doanh nghiệp theo thời gian thực."
         status={
           spotlight ? (
             <StatusChip
-              label={nextInterview ? 'Sắp phỏng vấn' : 'Đang theo dõi'}
-              tone={nextInterview ? 'primary' : 'teal'}
+              label="Đang theo dõi"
+              tone="teal"
             />
           ) : undefined
         }
@@ -302,8 +287,8 @@ const MyApplicationsPage: React.FC = () => {
         }
       />
 
-      {/* 4 card chỉ số — giá trị đếm từ trang đang xem, unit ghi rõ phạm vi. */}
-      <div className="grid grid-cols-1 gap-space-md sm:grid-cols-2 lg:grid-cols-4">
+      {/* Giá trị đếm từ trang đang xem, unit ghi rõ phạm vi. */}
+      <div className="grid grid-cols-1 gap-space-md sm:grid-cols-2 lg:grid-cols-3">
         <CandidateStat
           label="Tổng số đơn nộp"
           value={total}
@@ -327,25 +312,6 @@ const MyApplicationsPage: React.FC = () => {
             <span className="text-slate-600">
               Đếm trong trang đang xem (trang {page + 1})
             </span>
-          }
-        />
-        <CandidateStat
-          label="Đã có lịch phỏng vấn"
-          value={pageCounts.scheduled}
-          unit="đơn"
-          icon="event_available"
-          tone="tertiary"
-          sub={
-            nextInterview?.slot ? (
-              <>
-                <Pill tone="primary" icon="alarm">
-                  Sắp tới: {fmtServer(nextInterview.slot.startTime, 'datetime')}
-                </Pill>
-                <span className="truncate text-slate-600">{nextInterview.companyName}</span>
-              </>
-            ) : (
-              <span className="text-slate-600">Chưa có lịch kế tiếp trong trang này</span>
-            )
           }
         />
         <CandidateStat
@@ -446,40 +412,7 @@ const MyApplicationsPage: React.FC = () => {
             </div>
           )}
 
-          <div className="relative grid grid-cols-1 gap-space-md lg:grid-cols-3">
-            <div className="flex flex-col gap-1 rounded-xl border border-slate-200/40 bg-slate-50 p-space-md lg:col-span-2">
-              {spotlight.slot ? (
-                <>
-                  <span className="flex items-center gap-2 text-ds-label-lg font-bold text-slate-900">
-                    <span className={`${ICON} text-[20px] text-primary`}>schedule</span>
-                    Khung giờ đã đặt
-                  </span>
-                  <span className="text-ds-body-md text-slate-600">
-                    {fmtServer(spotlight.slot.startTime, 'datetime')} — {fmtServer(spotlight.slot.endTime, 'time')}
-                  </span>
-                  {spotlight.slot.note && (
-                    <span className="text-ds-body-sm text-slate-600">
-                      Ghi chú từ doanh nghiệp: {spotlight.slot.note}
-                    </span>
-                  )}
-                </>
-              ) : (
-                <>
-                  <span className="flex items-center gap-2 text-ds-label-lg font-bold text-slate-900">
-                    <span className={`${ICON} text-[20px] text-slate-400`}>event_busy</span>
-                    Chưa có lịch phỏng vấn
-                  </span>
-                  <span className="text-ds-body-sm text-slate-600">
-                    {spotlight.status === 'PENDING'
-                      // TẠM TẮT (24/11/2026): nút "Đặt lịch phỏng vấn" đã tắt
-                      // ? 'Khi hồ sơ được duyệt, bạn sẽ chọn khung giờ ở nút "Đặt lịch phỏng vấn".'
-                      ? 'Đơn đang được xét duyệt. Lịch phỏng vấn (nếu có) sẽ hiển thị tại đây.'
-                      : 'Doanh nghiệp chưa mở khung giờ cho đơn này.'}
-                  </span>
-                </>
-              )}
-            </div>
-
+          <div className="relative">
             <div className={`flex flex-col justify-between gap-space-sm p-space-md ${SOFT}`}>
               <div className="flex items-start gap-2">
                 <span className={`${ICON} shrink-0 text-[20px] text-primary`}>psychology</span>
@@ -579,7 +512,7 @@ const MyApplicationsPage: React.FC = () => {
           <EmptyBlock
             icon="description"
             title="Chưa có đơn ứng tuyển nào"
-            description="Ứng tuyển một tin tuyển dụng để theo dõi tiến trình xét duyệt và lịch phỏng vấn tại đây."
+             description="Ứng tuyển một tin tuyển dụng để theo dõi tiến trình xét duyệt tại đây."
             action={
               <button type="button" className={adminButton('primary')} onClick={() => navigate('/jobs')}>
                 Xem tin tuyển dụng
@@ -630,12 +563,6 @@ const MyApplicationsPage: React.FC = () => {
 
               <div className="flex flex-col gap-space-sm rounded-xl bg-slate-50 p-space-md">
                 <Stepper steps={stepsOf(app)} />
-                {app.slot && (
-                  <span className="flex flex-wrap items-center gap-1 text-ds-body-sm font-semibold text-primary">
-                    <span className={`${ICON} text-[16px]`}>event_available</span>
-                    Lịch phỏng vấn: {fmtServer(app.slot.startTime, 'datetime')} — {fmtServer(app.slot.endTime, 'time')}
-                  </span>
-                )}
                 {app.feedback && (
                   <p className="m-0 text-ds-body-sm text-slate-600">{app.feedback}</p>
                 )}
@@ -675,12 +602,7 @@ const MyApplicationsPage: React.FC = () => {
                     <td className={adminTdClass}>
                       <div className="flex flex-col gap-0.5">
                         <span className="font-semibold text-slate-900">{app.jobTitle}</span>
-                        {app.slot && (
-                          <span className="text-ds-body-sm text-primary">
-                            {fmtServer(app.slot.startTime, 'datetime')}
-                          </span>
-                        )}
-                        {!app.slot && app.feedback && (
+                        {app.feedback && (
                           <span className="text-ds-body-sm text-slate-600">{app.feedback}</span>
                         )}
                       </div>
