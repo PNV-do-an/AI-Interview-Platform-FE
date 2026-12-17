@@ -7,7 +7,9 @@ import {
   InterviewReport,
   InterviewResult,
   InterviewRuntimeConfig,
+  InterviewSeedPlan,
   InterviewSession,
+  PrepareInterviewRequest,
   StartInterviewRequest,
   SubmitAnswerRequest,
 } from '../models/Interview.model';
@@ -21,6 +23,9 @@ const InterviewService = {
   /** Tham số AI Interview admin đang áp; FE đọc trước khi mở phiên. */
   getConfig: () =>
     httpService.get<ApiResponse<InterviewRuntimeConfig>>(`${BASE}/config`),
+
+  prepare: (body: PrepareInterviewRequest) =>
+    httpService.post<ApiResponse<InterviewSeedPlan>>(`${BASE}/prepare`, body),
 
   getMySessions: (params: { page?: number; size?: number }) =>
     httpService.get<ApiResponse<PagedResponse<InterviewSession>>>(`${BASE}/my`, { params }),
