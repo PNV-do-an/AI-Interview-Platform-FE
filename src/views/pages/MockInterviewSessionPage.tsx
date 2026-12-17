@@ -4,6 +4,7 @@ import { useMockInterviewController } from '../../controllers/useMockInterviewCo
 import { useAuth } from '../../context/AuthContext';
 import ConfirmDialog from '../components/ConfirmDialog';
 import AvatarInterviewSessionPage from './AvatarInterviewSessionPage';
+import AiLiveInterviewSessionPage from './AiLiveInterviewSessionPage';
 import { Card, buttonClass, inputClass } from '../components/ui';
 
 // Textarea: kế thừa inputClass, bỏ h-9, thay bằng py-2 (theo luật design system).
@@ -58,9 +59,13 @@ const MockInterviewSessionPage = () => {
     );
   }
 
-  // Phiên AVATAR (BE 012) vào phòng video call; MOCK/KNOWLEDGE giữ màn chữ cũ.
+  // Phiên AVATAR (BE 012) vào phòng video call; AI_LIVE vào phòng gọi thoại Gemini;
+  // MOCK/KNOWLEDGE giữ màn chữ cũ.
   if (session.mode === 'AVATAR') {
     return <AvatarInterviewSessionPage sessionId={session.id} />;
+  }
+  if (session.mode === 'AI_LIVE') {
+    return <AiLiveInterviewSessionPage sessionId={session.id} />;
   }
 
   const total = session.questions.length;

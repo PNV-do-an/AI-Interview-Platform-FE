@@ -7,5 +7,5 @@
 - Khóa khi thiếu email, đang gửi hoặc trong thời gian chờ gửi lại 60 giây sau thành công.
 - Hiển thị thông báo server khi thành công; lỗi cho phép thử lại và không báo thành công.
 - Trang reset hiện có tiếp tục kiểm tra token và gửi mật khẩu mới. Không đổi API backend.
-- Trang Staff thuộc BL-03 chưa tồn tại; tích hợp component này khi triển khai BL-03.
+- Trang Staff `/staff/profile` được triển khai theo BL-03; có thể tích hợp component này khi yêu cầu BL-04 áp dụng cho Staff.
 - Kiểm thử giả lập API, không gửi email thật.

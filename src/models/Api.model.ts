@@ -75,3 +75,11 @@ export interface SelfProfile {
   counterFail: number;
   role: string;
 }
+
+/** PUT /api/user/profile response for a Staff self-service update. */
+export interface StaffProfile {
+  email: string;
+  fullName: string;
+  phone: string | null;
+  role: string;
+}

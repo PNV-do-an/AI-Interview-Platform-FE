@@ -10,6 +10,7 @@ import {
   InterviewSeedPlan,
   InterviewSession,
   PrepareInterviewRequest,
+  LiveSessionToken,
   StartInterviewRequest,
   SubmitAnswerRequest,
 } from '../models/Interview.model';
@@ -35,6 +36,10 @@ const InterviewService = {
 
   submitAnswer: (id: number, body: SubmitAnswerRequest) =>
     httpService.post<ApiResponse<InterviewAnswer>>(`${BASE}/${id}/answer`, body),
+
+  /** Cấp ephemeral token Gemini Live cho phiên AI_LIVE đang mở (API key chỉ ở BE). */
+  mintLiveToken: (id: number) =>
+    httpService.post<ApiResponse<LiveSessionToken>>(`${BASE}/${id}/live-token`, {}),
 
   finish: (id: number) =>
     httpService.post<ApiResponse<InterviewResult>>(`${BASE}/${id}/finish`, {}),

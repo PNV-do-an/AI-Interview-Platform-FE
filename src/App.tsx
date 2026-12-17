@@ -80,6 +80,7 @@ import RubricStudioPage from './views/pages/RubricStudioPage';
 import HiringAnalyticsPage from './views/pages/HiringAnalyticsPage';
 import NotificationsPage from './views/pages/NotificationsPage';
 import NotFoundPage from './views/pages/NotFoundPage';
+import StaffProfilePage from './views/pages/StaffProfilePage';
 
 /** Trang chủ: tiếp thị cho người chưa đăng nhập, vào thẳng workspace cho người đã đăng nhập. */
 const HomeRoute: React.FC = () => {
@@ -138,6 +139,11 @@ const App: React.FC = () => {
               <Route path="/payment/payos/result" element={<PaymentResultPage />} />
               <Route path="/employers/:id/reviews" element={<EmployerReviewsPage />} />
               <Route path="/bug-reports" element={<BugReportsPage />} />
+
+              {/* Staff self-service profile */}
+              <Route element={<ProtectedRoute allowedRoles={['ROLE_STAFF']} />}>
+                <Route path="/staff/profile" element={<StaffProfilePage />} />
+              </Route>
 
               {/* Employer / mentor routes */}
               <Route element={<ProtectedRoute allowedRoles={['ROLE_INTERVIEWER', 'ROLE_ADMIN', 'ROLE_STAFF']} />}>

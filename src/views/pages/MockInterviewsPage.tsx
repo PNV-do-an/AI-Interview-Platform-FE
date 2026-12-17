@@ -17,6 +17,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMockInterviewController } from '../../controllers/useMockInterviewController';
 import { useJobController } from '../../controllers/useJobController';
+import CvService from '../../services/cv.service';
 import { useAuth } from '../../context/AuthContext';
 import { INTERVIEW_MODE_LABELS, InterviewMode, InterviewSession } from '../../models/Interview.model';
 import {
@@ -39,6 +40,7 @@ const MODE_ICON: Record<InterviewMode, string> = {
   MOCK: 'terminal',
   KNOWLEDGE: 'psychology_alt',
   AVATAR: 'videocam',
+  AI_LIVE: 'graphic_eq',
 };
 
 const sessionTitle = (s: InterviewSession): string =>
@@ -61,17 +63,20 @@ const MockInterviewsPage = () => {
   const [questionCount, setQuestionCount] = useState(5);
   const [group, setGroup] = useState(0);
   const [busy, setBusy] = useState(false);
-  const [interviewMode] = useState<'text' | 'avatar'>('avatar'); // text = browser TTS, avatar = live talking
+  const [cvReady, setCvReady] = useState<boolean | null>(null);
   const scriptsRef = useRef<HTMLDivElement>(null);
 
   const aiEnabled = config?.interviewEnabled !== false;
   const maxAnswerSeconds = config?.maxAnswerSeconds ?? 180;
-  const sttEnabled = config?.sttEnabled !== false;
 
   useEffect(() => {
     if (user?.role === 'ROLE_USER') {
       fetchMySessions(0);
       fetchJobs(0, '');
+      // AI Live cần CV đã phân tích; kiểm tra trước để chặn nút và mời upload.
+      CvService.getMyCv()
+        .then(res => setCvReady(Boolean(res.data.data)))
+        .catch(() => setCvReady(false));
       // Tham số AI Interview admin đang áp (mặc định câu hỏi / thời gian / STT).
       void fetchRuntimeConfig().then((cfg) => {
         if (cfg) setQuestionCount(cfg.defaultQuestionCount);
@@ -97,11 +102,9 @@ const MockInterviewsPage = () => {
     });
     setBusy(false);
     if (session) {
-      // Lưu interviewMode vào localStorage cho màn hình AVATAR biết dùng chế độ nào
-      localStorage.setItem('ai_interview_mode', interviewMode);
       navigate(`/mock-interviews/${session.id}`);
     }
-  }, [busy, jobId, topic, questionCount, startSession, navigate, interviewMode, aiEnabled]);
+  }, [busy, jobId, topic, questionCount, startSession, navigate, aiEnabled]);
 
   const startTopic = (t: string) => {
     if (!t.trim()) return;
@@ -161,7 +164,7 @@ const MockInterviewsPage = () => {
         </h2>
         <p className="mt-2 max-w-3xl text-ds-body-md text-on-primary/90">
           Chọn vị trí và chế độ luyện — phỏng vấn chữ theo tin tuyển dụng, chủ đề kỹ thuật,
-          hoặc vào phòng Video Call với AI. Kết quả và transcript được lưu để bạn xem lại sau phiên.
+          hoặc gọi thoại trực tiếp với AI Live. Kết quả và transcript được lưu để bạn xem lại sau phiên.
         </p>
       </section>
 
@@ -240,24 +243,40 @@ const MockInterviewsPage = () => {
           <div className={`${CARD} flex flex-col gap-space-md p-space-lg`}>
             <div className="flex items-center justify-between">
               <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-tertiary-fixed text-on-tertiary-fixed-variant">
-                <span className={`${ICON} text-[22px]`}>videocam</span>
+                <span className={`${ICON} text-[22px]`}>graphic_eq</span>
               </span>
-              <Pill tone="warning">VIDEO CALL</Pill>
+              <Pill tone="warning">AI LIVE</Pill>
             </div>
-            <h4 className="text-ds-headline-sm font-bold text-slate-900">Video call với AI</h4>
+            <h4 className="text-ds-headline-sm font-bold text-slate-900">Gọi thoại với AI</h4>
             <p className="flex-1 text-ds-body-sm text-slate-600">
-              Phòng phỏng vấn trực tiếp: AI hỏi bằng giọng nói qua trình duyệt, bạn trả lời và transcript
-              được lưu theo từng lượt. Kết thúc phiên, hệ thống tự tổng hợp báo cáo và chấm điểm 5 chiều.
-              {!sttEnabled && ' Trả lời bằng micro đang tắt — bạn sẽ gõ câu trả lời.'}
+              Gemini phân tích CV + JD, tạo interview context rồi phỏng vấn bạn bằng giọng nói
+              thời gian thực. Kết thúc là có báo cáo 5 chiều kèm nhận xét AI từng câu.
             </p>
+            <div className="flex flex-wrap gap-2 text-ds-label-sm">
+              <span className="rounded-full bg-slate-50 px-3 py-1 text-slate-600">
+                {questionCount} câu hỏi
+              </span>
+              <span className="rounded-full bg-slate-50 px-3 py-1 text-slate-600">
+                Song thoại realtime
+              </span>
+            </div>
+            {cvReady === false && (
+              <div className="flex items-start gap-2 rounded-lg bg-amber-50 px-3 py-2 text-ds-label-md text-amber-800">
+                <span className={`${ICON} text-[16px]`}>info</span>
+                <span>
+                  Cần CV trước khi gọi AI.{' '}
+                  <Link to="/cv-analyzer" className="font-bold underline">Tải CV lên</Link>
+                </span>
+              </div>
+            )}
             <button
               type="button"
-              disabled={!canStart}
-              onClick={() => void start('AVATAR')}
+              disabled={!canStart || cvReady !== true}
+              onClick={() => void start('AI_LIVE')}
               className={adminButton('primary', 'w-full justify-center gap-1 disabled:opacity-40')}
             >
-              <span className={`${ICON} text-[18px]`}>videocam</span>
-              Vào phòng Video Call
+              <span className={`${ICON} text-[18px]`}>graphic_eq</span>
+              Vào phòng gọi AI
             </button>
           </div>
         </div>
@@ -361,19 +380,25 @@ const MockInterviewsPage = () => {
             </Link>
             <button
               type="button"
-              disabled={!canStart}
-              onClick={() => void start('AVATAR')}
+              disabled={!canStart || cvReady !== true}
+              onClick={() => void start('AI_LIVE')}
               className={adminButton('primary', 'h-11 disabled:opacity-40')}
             >
-              <span className={`${ICON} text-[18px]`}>videocam</span>
-              Vào phòng phỏng vấn Video Call ngay
+              <span className={`${ICON} text-[18px]`}>graphic_eq</span>
+              Vào phòng gọi AI ngay
               <span className={`${ICON} text-[18px]`}>arrow_forward</span>
             </button>
           </div>
         </div>
         {jobId === '' && (
           <p className="text-ds-label-md text-slate-600">
-            Chọn một tin tuyển dụng để bật nút vào phòng Video Call.
+            Chọn một tin tuyển dụng để bật nút vào phòng gọi AI.
+          </p>
+        )}
+        {jobId !== '' && cvReady === false && (
+          <p className="text-ds-label-md text-slate-600">
+            Bạn chưa có CV — <Link to="/cv-analyzer" className="font-bold text-primary underline">tải CV lên</Link>{' '}
+            để bật phòng gọi AI Live.
           </p>
         )}
         {!error || <ErrorBlock message={error} />}
@@ -523,10 +548,10 @@ const MockInterviewsPage = () => {
           <span className={`${ICON} text-[22px]`}>smartphone</span>
         </span>
         <div className="min-w-0 flex-1">
-          <span className="text-ds-label-lg font-bold text-slate-900">Phòng Video Call chạy trên trình duyệt</span>
+          <span className="text-ds-label-lg font-bold text-slate-900">Phòng gọi AI Live chạy trên trình duyệt</span>
           <p className="text-ds-body-sm text-slate-600">
-            AI đọc câu hỏi bằng giọng nói của trình duyệt, bạn gõ câu trả lời theo từng lượt;
-            kết thúc phiên hệ thống tự chấm rubric 5 chiều và trả báo cáo ngay.
+            AI nói và nghe trực tiếp bằng giọng nói (Gemini Live), transcript được lưu theo từng lượt;
+            kết thúc phiên hệ thống tự chấm rubric 5 chiều và trả báo cáo AI ngay.
           </p>
         </div>
       </div>

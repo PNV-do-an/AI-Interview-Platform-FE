@@ -86,6 +86,15 @@ export interface TopCvImportRequest {
 }
 
 /**
+ * POST /admin/jobs/import/html — dán HTML trang chi tiết do admin lưu từ trình duyệt
+ * khi TopCV/ITviec chặn bot.
+ */
+export interface TopCvHtmlImportRequest {
+  url: string;
+  html: string;
+}
+
+/**
  * Kết quả lấy JD từ TopCV/ITviec do BE trả về (TopCvImportResult bên BE).
  * BE tạo tin với employer là tài khoản admin đang gọi API, đăng ngay (OPEN) và trả `jobId`.
  */
