@@ -10,7 +10,9 @@ import {
   JobRequest,
   JobStatus,
   JobSummary,
+  MarketSnapshot,
   MatchSuggestion,
+  PositionRecommendation,
   Slot,
   SlotRequest,
 } from '../models/Program.model';
@@ -115,6 +117,19 @@ const ProgramService = {
 
   updateMyProfile: (body: Partial<CandidateProfile>) =>
     httpService.put<ApiResponse<CandidateProfile>>(PROFILE, body),
+
+  getPositionRecommendations: (limit?: number) =>
+    httpService.get<ApiResponse<PositionRecommendation[]>>('/api/v1/positions/recommendations', {
+      params: limit == null ? undefined : { limit },
+    }),
+
+  getPositionMatch: (positionId: number) =>
+    httpService.get<ApiResponse<PositionRecommendation>>(`/api/v1/positions/${positionId}/match`),
+
+  getPositionMarket: (limit?: number) =>
+    httpService.get<ApiResponse<MarketSnapshot>>('/api/v1/positions/market', {
+      params: limit == null ? undefined : { limit },
+    }),
 };
 
 export default ProgramService;

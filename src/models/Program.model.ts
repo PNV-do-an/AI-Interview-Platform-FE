@@ -155,6 +155,38 @@ export interface CandidateProfile {
   updatedAt?: string;
 }
 
+export interface PositionRecommendation {
+  positionId: number;
+  title: string;
+  slug: string;
+  level: string;
+  description?: string;
+  targetLevel?: string | null;
+  levelGap?: number | null;
+  requiredSkillCount: number;
+  matchedSkillCount: number;
+  matchPercentage: number;
+  matchedSkills: string[];
+  missingSkills: string[];
+}
+
+export interface MarketSkillDemand {
+  skillKey: string;
+  skillName: string;
+  positionCount: number;
+  demandPercentage: number;
+  coveredByCv: boolean;
+}
+
+export interface MarketSnapshot {
+  positionCount: number;
+  demandedSkillCount: number;
+  cvSkillCount: number;
+  coveredSkillCount: number;
+  missingSkillCount: number;
+  skills: MarketSkillDemand[];
+}
+
 export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
   PENDING: 'Đang xét',
   SCHEDULED: 'Đã đặt lịch',
