@@ -8,7 +8,7 @@ import { useDashboardResource } from '../../hooks/useDashboardResource';
 import OrderService from '../../services/order.service';
 import { APPLICATION_STATUS_LABELS, Application } from '../../models/Program.model';
 import { Order, formatVnd } from '../../models/Order.model';
-import { InterviewSession } from '../../models/Interview.model';
+import { InterviewCompetencyScores, InterviewSession } from '../../models/Interview.model';
 import { parseServerTimestamp } from '../../utils/date';
 import {
   CARD,
@@ -27,8 +27,8 @@ import { LoadingBlock, Pill, ErrorBlock } from '../components/adminKit';
  *
  * Số thật: đơn ứng tuyển (`GET /applications/my`), phiên luyện
  * AI (`GET /interviews/my`), điểm AI (`overallScore`), tin tuyển dụng (`GET /jobs`).
- * Khối demo có dán nhãn: gợi ý trọng tâm của "AI Copilot" cho vòng kế tiếp, "Năng lực cốt lõi AI"
- * (radar/bars theo từng năng lực) và "Mẹo vàng" — BE chưa có endpoint nào trả các chỉ số này.
+ * Khối demo có dán nhãn: gợi ý trọng tâm của "AI Copilot" cho vòng kế tiếp và "Mẹo vàng".
+ * Năng lực cốt lõi lấy trung bình rubric báo cáo đã lưu cho ứng viên hiện tại.
  * Bỏ hẳn so với mockup: "Lượt NTD xem hồ sơ" (không có column đếm view), nút "Vào phòng Google
  * Meet" (không có meeting URL), "Chỉ số sẵn sàng tuyển dụng + Top 5% Frontend" (percentile).
  */
@@ -83,6 +83,7 @@ const loadApplications = () => ProgramService.getMyApplications({ page: 0, size:
 const loadProfile = () => ProgramService.getMyProfile().then((r) => r.data.data!);
 const loadCv = () => CvService.getMyCv().then((r) => r.data.data!);
 const loadSessions = () => InterviewService.getMySessions({ page: 0, size: 10 }).then((r) => r.data.data!);
+const loadCompetencies = () => InterviewService.getMyCompetencyScores().then((r) => r.data.data!);
 const loadJobs = () => ProgramService.searchJobs({ page: 0, size: 5 }).then((r) => r.data.data!.content);
 
 const CandidateDashboard: React.FC = () => {
@@ -91,6 +92,7 @@ const CandidateDashboard: React.FC = () => {
   const profile = useDashboardResource(loadProfile, 'Không tải được hồ sơ');
   const cv = useDashboardResource(loadCv, 'Không tải được CV');
   const interviews = useDashboardResource(loadSessions, 'Không tải được phiên luyện tập');
+  const competencies = useDashboardResource<InterviewCompetencyScores>(loadCompetencies, 'Không tải được điểm năng lực');
   const jobsResource = useDashboardResource(loadJobs, 'Không tải được việc làm');
   const jobs = jobsResource.data ?? [];
   const apps = useMemo(() => applications.data?.content ?? [], [applications.data]);
@@ -435,34 +437,48 @@ const CandidateDashboard: React.FC = () => {
             </div>
           </section>
 
-          {/* Năng lực cốt lõi AI — khối demo */}
+          {/* Năng lực cốt lõi AI — trung bình rubric từ các phiên đã chấm */}
           <section className={`${CARD} flex flex-col gap-space-md p-space-lg`}>
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-space-xs">
                 <span className={`${ICON} text-[20px] text-primary`}>psychology</span>
                 <h2 className="m-0 text-ds-headline-sm font-bold tracking-tight text-slate-900">Năng lực cốt lõi AI</h2>
               </div>
-              <Pill icon="hive">Khối demo</Pill>
+              <span className="text-ds-label-sm text-slate-500">Trung bình các phiên đã chấm</span>
             </div>
+            {competencies.loading || competencies.error ? resourceState(competencies) : null}
             {[
-              { label: 'Kiến thức chuyên môn (Tech Depth)', pct: 90 },
-              { label: 'Tư duy giải quyết vấn đề (Problem Solving)', pct: 82 },
-              { label: 'Phương pháp STAR & Cấu trúc câu trả lời', pct: 86 },
-              { label: 'Phản xạ âm thanh & Nhịp điệu giao tiếp', pct: 80 },
+              { label: 'Kiến thức chuyên môn', score: competencies.data?.chuyenMon ?? null },
+              { label: 'Kinh nghiệm dự án', score: competencies.data?.duAn ?? null },
+              { label: 'Tư duy giải quyết vấn đề', score: competencies.data?.tuDuy ?? null },
+              { label: 'Kỹ năng truyền đạt', score: competencies.data?.truyenDat ?? null },
             ].map((row) => (
               <div key={row.label} className="flex flex-col gap-1">
                 <div className="flex items-center justify-between gap-2 text-ds-label-sm">
                   <span className="min-w-0 truncate text-slate-900">{row.label}</span>
-                  <span className="shrink-0 font-bold text-primary tabular-nums">{row.pct}%</span>
+                  <span className="shrink-0 font-bold text-primary tabular-nums">
+                    {competencies.loading || competencies.error ? '—' : row.score == null ? 'Chưa có dữ liệu' : `${row.score}%`}
+                  </span>
                 </div>
-                <div className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100">
-                  <div className="h-full rounded-full bg-primary" style={{ width: `${row.pct}%` }} />
-                </div>
+                {row.score != null && !competencies.loading && !competencies.error && (
+                  <div
+                    className="h-1.5 w-full overflow-hidden rounded-full bg-slate-100"
+                    role="meter"
+                    aria-label={row.label}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-valuenow={row.score}
+                  >
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${row.score}%` }} />
+                  </div>
+                )}
               </div>
             ))}
-            <p className="m-0 text-ds-body-sm text-slate-400">
-              Hệ thống chưa chấm điểm theo từng năng lực, chỉ có điểm tổng của mỗi phiên — xem cột "Điểm AI trung bình" ở trên.
-            </p>
+            {!competencies.loading && !competencies.error && !Object.values(competencies.data ?? {}).some((score) => score != null) && (
+              <p className="m-0 text-ds-body-sm text-slate-400">
+                Hoàn thành một phiên phỏng vấn AI để xem đánh giá năng lực của bạn.
+              </p>
+            )}
           </section>
 
           {/* Việc làm mới trên bảng tin — số thật */}

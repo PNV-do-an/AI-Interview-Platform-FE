@@ -207,6 +207,14 @@ export interface InterviewReport {
   createdAt: string;
 }
 
+/** Averages of saved rubric dimensions across the candidate's completed AI interview reports. */
+export interface InterviewCompetencyScores {
+  chuyenMon: number | null;
+  duAn: number | null;
+  tuDuy: number | null;
+  truyenDat: number | null;
+}
+
 export const INTERVIEW_MODE_LABELS: Record<InterviewMode, string> = {
   MOCK: 'Luyện theo tin tuyển dụng',
   KNOWLEDGE: 'Luyện chủ đề kỹ thuật',
