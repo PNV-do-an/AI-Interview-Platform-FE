@@ -74,6 +74,29 @@ export interface SelfProfile {
   /** Số lần đăng nhập sai liên tiếp (BE: users.loginAttempts), không phải điểm bảo mật. */
   counterFail: number;
   role: string;
+  /** Ảnh đại diện dạng data URL; null = chưa có ảnh. */
+  avatar: string | null;
+  /** true = tài khoản đã kích hoạt và không còn token xác thực email chờ dùng. */
+  emailVerified: boolean;
+  twoFactorEnabled: boolean;
+  /** false = tài khoản tạo từ Google/GitHub chưa từng đặt mật khẩu thật. */
+  passwordSet: boolean;
+}
+
+/** Một liên kết OAuth trong GET /api/user/oauth-links. */
+export interface OauthLinkStatus {
+  provider: 'GOOGLE' | 'GITHUB';
+  connected: boolean;
+  providerEmail: string | null;
+  providerUsername: string | null;
+  linkedAt: string | null;
+}
+
+/** GET/PUT /api/user/notification-preferences. */
+export interface NotificationPreferences {
+  aiMatch: boolean;
+  newsletter: boolean;
+  recruiterVisible: boolean;
 }
 
 /** PUT /api/user/profile response for a Staff self-service update. */

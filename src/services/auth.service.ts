@@ -1,6 +1,6 @@
 import httpService from './http.service';
 import axios from 'axios';
-import { ApiResponse, AuthResponse, LoginRequest, PasswordResetResult, RegisterRequest, ResetTokenInfo, SelfProfile, SsoConfig, StaffProfile, UserSessionInfo } from '../models/Api.model';
+import { ApiResponse, AuthResponse, LoginRequest, NotificationPreferences, OauthLinkStatus, PasswordResetResult, RegisterRequest, ResetTokenInfo, SelfProfile, SsoConfig, StaffProfile, UserSessionInfo } from '../models/Api.model';
 
 // Docker serves the FE and proxies same-origin /api requests to backend:8080.
 // Standalone/dev builds can still provide an explicit API URL.
@@ -114,6 +114,31 @@ const AuthService = {
 
   disableTwoFactor: (code: string) =>
     httpService.post<ApiResponse<null>>('/api/v1/auth/2fa/disable', { code }),
+
+  // Self-service /account: liên kết OAuth, tùy chọn thông báo, tạm khóa, xóa mềm.
+  getOauthLinks: () =>
+    httpService.get<ApiResponse<OauthLinkStatus[]>>('/api/user/oauth-links'),
+
+  linkGoogle: (idToken: string) =>
+    httpService.post<ApiResponse<OauthLinkStatus>>('/api/user/oauth-links/google', { idToken }),
+
+  linkGithub: (code: string, redirectUri: string) =>
+    httpService.post<ApiResponse<OauthLinkStatus>>('/api/user/oauth-links/github', { code, redirectUri }),
+
+  unlinkOauth: (provider: 'google' | 'github') =>
+    httpService.delete<ApiResponse<null>>(`/api/user/oauth-links/${provider}`),
+
+  getNotificationPreferences: () =>
+    httpService.get<ApiResponse<NotificationPreferences>>('/api/user/notification-preferences'),
+
+  updateNotificationPreferences: (data: NotificationPreferences) =>
+    httpService.put<ApiResponse<NotificationPreferences>>('/api/user/notification-preferences', data),
+
+  deactivateAccount: (password: string) =>
+    httpService.post<ApiResponse<null>>('/api/user/deactivate', { password }),
+
+  deleteAccount: (password: string, confirmText: string) =>
+    httpService.post<ApiResponse<null>>('/api/user/account/delete', { password, confirmText }),
 };
 
 export default AuthService;

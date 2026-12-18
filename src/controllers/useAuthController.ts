@@ -230,11 +230,15 @@ export const useAuthController = () => {
     [navigate]
   );
 
-  const logout = useCallback(() => {
+  const logout = useCallback((options?: { notice?: string; skipServer?: boolean }) => {
     // Thu hồi phiên trên BE trước: access token sống 24h nên xóa storage đơn phương thì
     // token vẫn gọi được API. Xin header xong (interceptor chạy ở microtask) mới xóa storage,
     // nên phần dọn đường nằm trong macrotask tiếp theo. BE chậm/lỗi vẫn phải thoát được.
-    void AuthService.logout().catch(() => undefined);
+    // skipServer dùng khi endpoint vừa gọi đã tự thu hồi toàn bộ phiên (tạm khóa / xóa tài khoản).
+    if (!options?.skipServer) {
+      void AuthService.logout().catch(() => undefined);
+    }
+    const notice = options?.notice;
     setTimeout(() => {
       localStorage.removeItem(STORAGE_KEYS.REMEMBER_ME);
       [localStorage, sessionStorage].forEach((s) => {
@@ -243,7 +247,7 @@ export const useAuthController = () => {
         s.removeItem(STORAGE_KEYS.USER);
       });
       setState({ ...initialState, isLoading: false });
-      navigate('/login');
+      navigate('/login', notice ? { state: { notice } } : undefined);
     }, 0);
   }, [navigate]);
 

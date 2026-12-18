@@ -16,7 +16,7 @@ interface AuthContextType {
   loginWithGithub: (code: string, redirectUri: string, rememberMe: boolean) => Promise<void>;
   loginWithSso: (code: string, redirectUri: string, nonce: string, rememberMe: boolean) => Promise<void>;
   register: (data: RegisterRequest) => Promise<void>;
-  logout: () => void;
+  logout: (options?: { notice?: string; skipServer?: boolean }) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
