@@ -1,12 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import { useCandidateController } from '../../controllers/useCandidateController';
-import { useCvController } from '../../controllers/useCvController';
-import { useMockInterviewController } from '../../controllers/useMockInterviewController';
 import ProgramService from '../../services/program.service';
+import CvService from '../../services/cv.service';
+import InterviewService from '../../services/interview.service';
+import { useDashboardResource } from '../../hooks/useDashboardResource';
 import OrderService from '../../services/order.service';
-import { APPLICATION_STATUS_LABELS, Application, JobSummary } from '../../models/Program.model';
+import { APPLICATION_STATUS_LABELS, Application } from '../../models/Program.model';
 import { Order, formatVnd } from '../../models/Order.model';
 import { InterviewSession } from '../../models/Interview.model';
 import { parseServerTimestamp } from '../../utils/date';
@@ -25,7 +25,7 @@ import { LoadingBlock, Pill, ErrorBlock } from '../components/adminKit';
 /**
  * Tổng quan ứng viên — mockup `t_ng_quan_ng_vi_n_ai_interview_platform` (2026-10-26).
  *
- * Số thật: đơn ứng tuyển (`GET /applications/my`), lịch phỏng vấn (slot trên đơn), phiên luyện
+ * Số thật: đơn ứng tuyển (`GET /applications/my`), phiên luyện
  * AI (`GET /interviews/my`), điểm AI (`overallScore`), tin tuyển dụng (`GET /jobs`).
  * Khối demo có dán nhãn: gợi ý trọng tâm của "AI Copilot" cho vòng kế tiếp, "Năng lực cốt lõi AI"
  * (radar/bars theo từng năng lực) và "Mẹo vàng" — BE chưa có endpoint nào trả các chỉ số này.
@@ -34,7 +34,6 @@ import { LoadingBlock, Pill, ErrorBlock } from '../components/adminKit';
  */
 
 const fmtTime = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' });
-const fmtDate = new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric', year: 'numeric' });
 const fmtShort = new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 const greeting = () => {
@@ -47,16 +46,6 @@ const greeting = () => {
 /** Nhãn dải điểm — dẫn xuất từ điểm thật, cùng thang với màn Báo cáo. */
 const scoreBand = (score: number) =>
   score >= 90 ? 'Xuất sắc' : score >= 80 ? 'Tốt' : score >= 70 ? 'Khá tốt' : score >= 50 ? 'Cần cải thiện' : 'Cần cố gắng';
-
-/** Countdown "còn X giờ Y phút" từ mốc giờ thật của slot. */
-const untilLabel = (start: Date) => {
-  const mins = Math.round((start.getTime() - Date.now()) / 60000);
-  if (mins <= 0) return 'Đang diễn ra';
-  if (mins < 60) return `Còn ${mins} phút`;
-  const h = Math.floor(mins / 60);
-  if (h < 24) return `Còn ${h} giờ ${mins % 60} phút`;
-  return `Còn ${Math.floor(h / 24)} ngày ${h % 24} giờ`;
-};
 
 /**
  * Ánh xạ `Application.status` thành 5 chặng tuyển dụng của mockup. Đây là cách trình bày
@@ -77,7 +66,7 @@ const stagesOf = (app: Application): Step[] => {
   return [
     { label: 'Nộp CV', state: 'done' },
     { label: 'Sơ loại HR', state: state(1) },
-    { label: 'Phỏng vấn', meta: app.slot ? fmtShort.format(parseServerTimestamp(app.slot.startTime) ?? new Date()) : undefined, state: state(2) },
+    { label: 'Phỏng vấn', state: state(2) },
     { label: 'Đánh giá', state: state(3) },
     { label: app.status === 'ACCEPTED' ? 'Trúng tuyển' : 'Kết quả', state: state(4) },
   ];
@@ -90,53 +79,34 @@ const monogram = (name?: string) =>
     .map((w) => w[0]?.toUpperCase() ?? '')
     .join('') || '-';
 
+const loadApplications = () => ProgramService.getMyApplications({ page: 0, size: 10 }).then((r) => r.data.data!);
+const loadProfile = () => ProgramService.getMyProfile().then((r) => r.data.data!);
+const loadCv = () => CvService.getMyCv().then((r) => r.data.data!);
+const loadSessions = () => InterviewService.getMySessions({ page: 0, size: 10 }).then((r) => r.data.data!);
+const loadJobs = () => ProgramService.searchJobs({ page: 0, size: 5 }).then((r) => r.data.data!.content);
+
 const CandidateDashboard: React.FC = () => {
   const { user } = useAuth();
-  const candidate = useCandidateController();
-  const cvController = useCvController();
-  const mock = useMockInterviewController();
-  const [jobs, setJobs] = useState<JobSummary[]>([]);
-
-  useEffect(() => {
-    candidate.fetchMyApplications(0);
-    candidate.fetchProfile();
-    cvController.fetchMyCv();
-    mock.fetchMySessions(0);
-    ProgramService.searchJobs({ page: 0, size: 5 })
-      .then((res) => setJobs(res.data.data?.content ?? []))
-      .catch(() => { /* khối việc làm tự ẩn khi không tải được, không chặn phần còn lại */ });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const apps = candidate.applications?.content ?? [];
-
-  const interviews = useMemo(() => {
-    const now = Date.now();
-    return apps
-      .filter((a) => a.slot && !a.slot.cancelled)
-      .map((a) => ({
-        app: a,
-        start: parseServerTimestamp(a.slot!.startTime) ?? new Date(a.slot!.startTime),
-        end: parseServerTimestamp(a.slot!.endTime),
-      }))
-      .filter((i) => i.start.getTime() >= now)
-      .sort((a, b) => a.start.getTime() - b.start.getTime());
-  }, [apps]);
-
-  const nextInterview = interviews[0];
+  const applications = useDashboardResource(loadApplications, 'Không tải được đơn ứng tuyển');
+  const profile = useDashboardResource(loadProfile, 'Không tải được hồ sơ');
+  const cv = useDashboardResource(loadCv, 'Không tải được CV');
+  const interviews = useDashboardResource(loadSessions, 'Không tải được phiên luyện tập');
+  const jobsResource = useDashboardResource(loadJobs, 'Không tải được việc làm');
+  const jobs = jobsResource.data ?? [];
+  const apps = useMemo(() => applications.data?.content ?? [], [applications.data]);
 
   const counts = useMemo(() => {
     const by = (s: Application['status']) => apps.filter((a) => a.status === s).length;
     return {
-      total: candidate.applications?.totalElements ?? apps.length,
+      total: applications.data?.totalElements ?? apps.length,
       pending: by('PENDING'),
       scheduled: by('SCHEDULED'),
       interviewed: by('INTERVIEWED'),
       accepted: by('ACCEPTED'),
     };
-  }, [apps, candidate.applications]);
+  }, [apps, applications.data]);
 
-  const sessions = mock.sessions?.content ?? [];
+  const sessions = useMemo(() => interviews.data?.content ?? [], [interviews.data]);
   const recentSessions = useMemo(() => {
     const unfinished = sessions.filter((session) => session.status !== 'COMPLETED');
     const completed = sessions.filter((session) => session.status === 'COMPLETED');
@@ -152,9 +122,11 @@ const CandidateDashboard: React.FC = () => {
     ? Math.round(scored.reduce((sum, s) => sum + (s.overallScore ?? 0), 0) / scored.length)
     : null;
 
-  const loading = candidate.loading || cvController.loading || mock.loading;
-  const error = candidate.error || mock.error;
-  const cvFileName = cvController.cv?.fileName || candidate.profile?.cvFileName;
+  const cvFileName = cv.data?.fileName || profile.data?.cvFileName;
+  const resourceState = (resource: { loading: boolean; error: string; retry: () => void }) =>
+    resource.loading ? <LoadingBlock /> : resource.error ? (
+      <div><ErrorBlock message={resource.error} /><button type="button" onClick={resource.retry} className="mt-2 text-primary underline">Thử lại</button></div>
+    ) : null;
 
   return (
     <div className="flex flex-col gap-space-lg">
@@ -162,11 +134,7 @@ const CandidateDashboard: React.FC = () => {
         crumbs={[{ label: 'Trang chủ', to: '/dashboard' }, { label: 'Tổng quan' }]}
         status={<StatusChip label="AI Copilot: Đang theo dõi tiến trình tuyển dụng" />}
         title={`${greeting()}, ${user?.fullName ?? 'bạn'}! 👋`}
-        subtitle={
-          nextInterview
-            ? `Bạn có 1 buổi phỏng vấn vào ${fmtTime.format(nextInterview.start)} ${fmtDate.format(nextInterview.start)} và ${counts.pending} hồ sơ đang chờ phản hồi.`
-            : `Bạn có ${counts.pending + counts.scheduled + counts.interviewed} hồ sơ đang trong quy trình tuyển dụng.`
-        }
+        subtitle={applications.loading || applications.error ? 'Đang cập nhật tiến trình ứng tuyển.' : `Bạn có ${counts.pending + counts.scheduled + counts.interviewed} hồ sơ đang trong quy trình tuyển dụng.`}
         actions={
           <div className="grid w-full grid-cols-1 gap-2 sm:flex sm:w-auto">
             <Link to="/mock-interviews" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-primary px-5 text-base font-bold text-on-primary shadow-[0_5px_0_rgb(40_33_46_/_0.16)] transition-all hover:-translate-y-0.5 hover:bg-primary-hover hover:shadow-[0_7px_0_rgb(40_33_46_/_0.16)] active:translate-y-0 active:shadow-sm no-underline">
@@ -181,17 +149,14 @@ const CandidateDashboard: React.FC = () => {
         }
       />
 
-      {error && <ErrorBlock message={error} />}
-      {loading && !candidate.applications && <LoadingBlock />}
-
-      <div className="grid grid-cols-1 gap-space-md sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-space-md sm:grid-cols-2 lg:grid-cols-3">
         <CandidateStat
           label="Điểm AI trung bình"
-          value={avgScore ?? '—'}
-          unit={avgScore != null ? '/100' : undefined}
+          value={interviews.loading || interviews.error ? '—' : avgScore ?? '—'}
+          unit={!interviews.loading && !interviews.error && avgScore != null ? '/100' : undefined}
           icon="analytics"
           tone="primary"
-          barPct={avgScore ?? 0}
+          barPct={!interviews.loading && !interviews.error ? avgScore ?? 0 : 0}
           sub={
             avgScore != null ? (
               <>
@@ -200,138 +165,44 @@ const CandidateDashboard: React.FC = () => {
                 <span className="text-slate-600">{scored.length} phiên đã chấm</span>
               </>
             ) : (
-              <span className="text-slate-600">Chưa có phiên nào được chấm</span>
+              <span className="text-slate-600">{interviews.loading ? 'Đang tải phiên luyện tập' : interviews.error ? 'Chưa tải được phiên luyện tập' : 'Chưa có phiên nào được chấm'}</span>
             )
           }
         />
         <CandidateStat
           label="Đơn theo dõi"
-          value={counts.total}
+          value={applications.loading || applications.error ? '—' : counts.total}
           unit="hồ sơ"
           icon="send"
           tone="teal"
           barPct={counts.total ? Math.round(((counts.scheduled + counts.interviewed + counts.accepted) / counts.total) * 100) : 0}
           sub={
             <>
-              <span className="font-semibold text-on-tertiary-fixed-variant">{counts.pending} chờ phỏng vấn</span>
+              <span className="font-semibold text-on-tertiary-fixed-variant">{applications.loading || applications.error ? '—' : counts.pending} chờ phỏng vấn</span>
               <span className="text-slate-400">•</span>
-              <span className="font-semibold text-teal-600">{counts.accepted} có Offer</span>
+              <span className="font-semibold text-teal-600">{applications.loading || applications.error ? '—' : counts.accepted} có Offer</span>
             </>
           }
         />
         <CandidateStat
-          label="Lịch phỏng vấn sắp tới"
-          value={interviews.length}
-          unit="phiên"
-          icon="event"
-          tone="tertiary"
-          barPct={Math.min(100, interviews.length * 25)}
-          sub={
-            nextInterview ? (
-              <span className="truncate text-slate-600">
-                <span className="font-semibold text-primary">{nextInterview.app.companyName}</span> • {fmtTime.format(nextInterview.start)} {fmtShort.format(nextInterview.start)}
-              </span>
-            ) : (
-              <span className="text-slate-600">Chưa có lịch đặt trước</span>
-            )
-          }
-        />
-        <CandidateStat
           label="Hồ sơ & CV"
-          value={cvFileName ? 'Đã có CV' : 'Chưa tải lên'}
+          value={cv.loading || profile.loading || cv.error || profile.error ? '—' : cvFileName ? 'Đã có CV' : 'Chưa tải lên'}
           icon="description"
           tone="neutral"
-          barPct={cvFileName ? 100 : 30}
-          sub={<span className="truncate font-mono text-slate-600">{cvFileName ?? 'Cập nhật CV để tăng độ khớp'}</span>}
+          barPct={cv.loading || profile.loading || cv.error || profile.error ? 0 : cvFileName ? 100 : 30}
+          sub={<span className="truncate font-mono text-slate-600">{cv.loading || profile.loading ? 'Đang tải hồ sơ & CV' : cv.error || profile.error ? 'Chưa tải được hồ sơ & CV' : cvFileName ?? 'Cập nhật CV để tăng độ khớp'}</span>}
         />
       </div>
+      {(cv.error || profile.error) && (
+        <div className="flex gap-4">
+          {cv.error && <button type="button" className="text-primary underline" onClick={cv.retry}>Thử tải lại CV</button>}
+          {profile.error && <button type="button" className="text-primary underline" onClick={profile.retry}>Thử tải lại hồ sơ</button>}
+        </div>
+      )}
 
       <div className="grid grid-cols-1 items-start gap-space-lg lg:grid-cols-12">
         {/* ============ CỘT TRÁI (8 cột) ============ */}
         <div className="flex flex-col gap-space-lg lg:col-span-8">
-          {/* Phỏng vấn sắp diễn ra */}
-          <section className={`${CARD} relative overflow-hidden p-space-lg`}>
-            <div className="flex flex-wrap items-center justify-between gap-space-sm pb-space-md">
-              <div className="flex items-center gap-space-xs">
-                <span className="relative flex h-2.5 w-2.5">
-                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-error opacity-75" />
-                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-error" />
-                </span>
-                <h2 className="m-0 text-ds-headline-sm font-bold tracking-tight text-slate-900">
-                  Phỏng vấn sắp diễn ra trong 24h
-                </h2>
-              </div>
-              {nextInterview && (
-                <span className="flex items-center gap-1.5 rounded-full bg-red-100 px-3 py-1 text-ds-label-md font-bold text-red-700">
-                  <span className={`${ICON} text-[16px]`}>timer</span>
-                  {untilLabel(nextInterview.start)}
-                </span>
-              )}
-            </div>
-
-            {nextInterview ? (
-              <>
-                <div className={`${SOFT} flex flex-col items-start justify-between gap-space-md p-space-md md:flex-row md:items-center`}>
-                  <div className="flex min-w-0 items-start gap-space-md">
-                    <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl bg-white text-ds-headline-md font-bold text-primary shadow-sm">
-                      {monogram(nextInterview.app.companyName)}
-                    </div>
-                    <div className="flex min-w-0 flex-col">
-                      <div className="flex flex-wrap items-center gap-space-xs">
-                        <span className="text-ds-headline-sm font-bold text-slate-900">{nextInterview.app.companyName}</span>
-                        <Pill tone="primary" icon="badge">
-                          {APPLICATION_STATUS_LABELS[nextInterview.app.status]}
-                        </Pill>
-                      </div>
-                      <span className="mt-0.5 text-ds-body-md font-semibold text-primary">{nextInterview.app.jobTitle}</span>
-                      <div className="mt-2 flex flex-wrap items-center gap-x-space-md gap-y-1 text-ds-body-sm text-slate-600">
-                        <span className="flex items-center gap-1">
-                          <span className={`${ICON} text-[16px] text-slate-400`}>schedule</span>
-                          {fmtTime.format(nextInterview.start)}
-                          {nextInterview.end ? ` - ${fmtTime.format(nextInterview.end)}` : ''}, {fmtDate.format(nextInterview.start)}
-                        </span>
-                        {nextInterview.app.slot?.employerName && (
-                          <span className="flex items-center gap-1">
-                            <span className={`${ICON} text-[16px] text-slate-400`}>person_outline</span>
-                            Người phỏng vấn: <strong className="font-semibold text-slate-900">{nextInterview.app.slot.employerName}</strong>
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-space-md flex flex-wrap items-center justify-between gap-space-sm pt-space-sm">
-                  <div className="flex flex-wrap items-center gap-space-xs">
-                    <Link to="/device-check" className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-ds-label-md text-slate-900 transition-colors hover:bg-slate-200 no-underline">
-                      <span className={`${ICON} text-[16px] text-teal-600`}>mic</span>
-                      Kiểm tra Mic &amp; Cam
-                    </Link>
-                    {/* TẠM TẮT (24/11/2026): lịch phỏng vấn */}
-                    {/* <Link to="/my-interviews" className="inline-flex items-center gap-1 rounded-lg bg-slate-100 px-3 py-1.5 text-ds-label-md text-slate-900 transition-colors hover:bg-slate-200 no-underline">
-                      <span className={`${ICON} text-[16px] text-primary`}>calendar_month</span>
-                      Xem chi tiết lịch
-                    </Link> */}
-                  </div>
-                  <Link to={`/jobs/${nextInterview.app.jobId}`} className="ml-auto inline-flex items-center gap-space-xs rounded-lg bg-primary px-space-md py-2 text-ds-label-md font-semibold text-on-primary shadow-sm transition-colors hover:bg-indigo-700 no-underline">
-                    <span className={`${ICON} text-[18px]`}>description</span>
-                    Xem tin tuyển dụng
-                  </Link>
-                </div>
-              </>
-            ) : (
-              <div className={`${SOFT} flex flex-col items-start gap-2 p-space-md`}>
-                <p className="m-0 text-ds-body-md text-slate-600">Chưa có buổi phỏng vấn nào được đặt trước.</p>
-                <p className="m-0 text-ds-body-sm text-slate-400">
-                  Khi nhà tuyển dụng duyệt đơn, khung giờ đã hẹn sẽ xuất hiện ở đây kèm đồng hồ đếm ngược.
-                </p>
-                <Link to="/my-applications" className="mt-1 inline-flex h-9 items-center gap-2 rounded-lg bg-white px-3 text-ds-label-md font-semibold text-slate-900 shadow-sm transition-colors hover:bg-slate-200 no-underline">
-                  Theo dõi đơn ứng tuyển
-                </Link>
-              </div>
-            )}
-          </section>
-
           {/* Tiến độ đơn ứng tuyển */}
           <section className={`${CARD} flex flex-col gap-space-md p-space-lg`}>
             <div className="flex items-center justify-between gap-2">
@@ -340,12 +211,12 @@ const CandidateDashboard: React.FC = () => {
                 <span className="text-ds-body-sm text-slate-600">Theo dõi sát sao từng chặng tuyển dụng được tự động đồng bộ</span>
               </div>
               <Link to="/my-applications" className="flex shrink-0 items-center gap-1 text-ds-label-md text-primary hover:underline">
-                <span>Xem tất cả {counts.total} đơn</span>
+                <span>Xem tất cả {applications.data ? `${counts.total} ` : ''}đơn</span>
                 <span className={`${ICON} text-[16px]`}>arrow_forward</span>
               </Link>
             </div>
 
-            {apps.length === 0 && !loading ? (
+            {applications.loading || applications.error ? resourceState(applications) : apps.length === 0 ? (
               <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-slate-200 px-6 py-10 text-center">
                 <span className={`${ICON} text-[28px] text-slate-600`}>inbox</span>
                 <p className="m-0 text-ds-headline-sm font-semibold text-slate-900">Chưa có đơn ứng tuyển</p>
@@ -388,7 +259,7 @@ const CandidateDashboard: React.FC = () => {
               </div>
               <div className="flex items-center gap-2">
                 <span className="text-ds-label-sm text-slate-600">
-                  Tổng số: {mock.sessions?.totalElements ?? sessions.length} phiên luyện
+                   Tổng số: {interviews.data?.totalElements ?? '—'} phiên luyện
                 </span>
                 {unfinishedCount > 0 && (
                   <span className="rounded-full bg-tertiary-fixed px-2.5 py-1 text-ds-label-sm font-semibold text-on-tertiary-fixed-variant">
@@ -400,7 +271,7 @@ const CandidateDashboard: React.FC = () => {
                 </Link>
               </div>
             </div>
-            {sessions.length === 0 && !loading ? (
+             {interviews.loading || interviews.error ? resourceState(interviews) : sessions.length === 0 ? (
               <p className="m-0 text-ds-body-md text-slate-600">Chưa có phiên luyện tập nào.</p>
             ) : (
               <>
@@ -595,7 +466,7 @@ const CandidateDashboard: React.FC = () => {
           </section>
 
           {/* Việc làm mới trên bảng tin — số thật */}
-          {jobs.length > 0 && (
+          {(jobsResource.loading || jobsResource.error || jobs.length > 0) && (
             <section className={`${CARD} flex flex-col gap-space-md p-space-lg`}>
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-space-xs">
@@ -606,6 +477,7 @@ const CandidateDashboard: React.FC = () => {
                   Bảng tin
                 </Link>
               </div>
+              {resourceState(jobsResource)}
               {jobs.slice(0, 3).map((job) => (
                 <div key={job.id} className={`${SOFT} flex flex-col gap-1 p-space-md`}>
                   <div className="flex items-start justify-between gap-2">

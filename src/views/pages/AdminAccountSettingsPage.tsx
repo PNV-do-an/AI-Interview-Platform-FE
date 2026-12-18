@@ -508,7 +508,7 @@ const AdminAccountSettingsPage: React.FC = () => {
           <div className="self-start sm:self-auto flex items-center gap-space-sm flex-wrap">
             <button
               type="button"
-              onClick={logout}
+              onClick={() => logout()}
               className="inline-flex items-center gap-1.5 text-ds-label-md text-error font-semibold hover:underline border-0 bg-transparent cursor-pointer"
             >
               <span className={`${ICON} text-[18px]`}>logout</span>

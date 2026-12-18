@@ -1,4 +1,5 @@
 import httpService from './http.service';
+import { AxiosResponse } from 'axios';
 import { ApiResponse } from '../models/Api.model';
 import {
   AuditLog, PagedResponse, ProfileUpdateResult, Role, UserActivityRow, UserDetail, UserStats, UserSummary,
@@ -29,6 +30,21 @@ const BASE = '/api/v1/admin';
 
 /** Cào TopCV chạy tuần tự ở BE nên có thể lâu hơn timeout 15s mặc định của httpService. */
 const TOPCV_IMPORT_TIMEOUT = 300_000;
+
+// Share only concurrent reads for the same session/range; never persist admin metrics.
+const dashboardInflight = new Map<string, Promise<AxiosResponse<ApiResponse<DashboardResponse>>>>();
+const getDashboardOnce = (days: DashboardRange) => {
+  const token = sessionStorage.getItem('accessToken') || localStorage.getItem('accessToken') || '';
+  const key = `${token}:${days}`;
+  const existing = dashboardInflight.get(key);
+  if (existing) return existing;
+  const request = httpService.get<ApiResponse<DashboardResponse>>(`${BASE}/dashboard`, { params: { days } });
+  dashboardInflight.set(key, request);
+  void request.finally(() => {
+    if (dashboardInflight.get(key) === request) dashboardInflight.delete(key);
+  }).catch(() => { /* original request propagates the error to each caller */ });
+  return request;
+};
 
 const AdminService = {
   getUsers: (params: {
@@ -122,8 +138,7 @@ const AdminService = {
     httpService.patch<ApiResponse<BulkUserActionResult>>(`${BASE}/users/bulk-role`, body),
 
   // --- Admin console 004-008: dashboard ---
-  getDashboard: (days: DashboardRange) =>
-    httpService.get<ApiResponse<DashboardResponse>>(`${BASE}/dashboard`, { params: { days } }),
+  getDashboard: getDashboardOnce,
 
   // --- Kiểm duyệt JD (chỉ đọc; quyết định duyệt nằm ở PATCH /jobs/{id}/review) ---
   getModerationQueue: (params: {

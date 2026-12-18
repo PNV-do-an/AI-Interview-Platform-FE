@@ -1,46 +1,10 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import AuthService from '../../services/auth.service';
 import { readApiErrorMessage } from '../../utils/apiError';
 import { LogoMark } from '../components/BrandLogo';
-
-declare global {
-  interface Window {
-    google?: any;
-  }
-}
-
-let gsiScript: Promise<void> | null = null;
-const loadGsiScript = () => {
-  if (!gsiScript) {
-    gsiScript = new Promise<void>((resolve, reject) => {
-      if (window.google?.accounts?.id) {
-        resolve();
-        return;
-      }
-      const s = document.createElement('script');
-      s.src = 'https://accounts.google.com/gsi/client';
-      s.async = true;
-      s.onload = () => resolve();
-      s.onerror = () => {
-        gsiScript = null;
-        reject(new Error('GSI load failed'));
-      };
-      document.head.appendChild(s);
-    });
-  }
-  return gsiScript;
-};
-
-const GoogleIcon: React.FC = () => (
-  <svg className="h-[18px] w-[18px] shrink-0" viewBox="0 0 24 24" aria-hidden="true">
-    <path d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z" fill="#4285F4" />
-    <path d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.1-6.72-4.93H1.25v3.15C3.26 21.36 7.33 24 12 24z" fill="#34A853" />
-    <path d="M5.28 14.27c-.25-.72-.38-1.49-.38-2.27s.13-1.55.38-2.27V6.58H1.25C.45 8.18 0 9.98 0 12s.45 3.82 1.25 5.42l4.03-3.15z" fill="#FBBC05" />
-    <path d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.33 0 3.26 2.64 1.25 6.58l4.03 3.15c.95-2.83 3.6-4.98 6.72-4.98z" fill="#EA4335" />
-  </svg>
-);
+import GoogleSignInButton from '../components/GoogleSignInButton';
 
 // Phải khớp PASSWORD_PATTERN phía BE, nếu không strength báo "Rất tốt" mà server vẫn 400.
 const SPECIAL_CHARS = '@#$%^&+=!';
@@ -89,9 +53,6 @@ const RegisterPage: React.FC = () => {
     return () => window.clearInterval(id);
   }, [resendCooldown]);
 
-  const loginWithGoogleRef = useRef(loginWithGoogle);
-  loginWithGoogleRef.current = loginWithGoogle;
-
   useEffect(() => {
     let alive = true;
     AuthService.getGoogleClientId()
@@ -109,37 +70,6 @@ const RegisterPage: React.FC = () => {
       alive = false;
     };
   }, []);
-
-  const googleMountRef = useRef<HTMLDivElement>(null);
-  const [googleGsiUnavailable, setGoogleGsiUnavailable] = useState(false);
-
-  useEffect(() => {
-    if (!googleClientId) return;
-    let alive = true;
-    loadGsiScript()
-      .then(() => {
-        if (!alive || !googleMountRef.current) return;
-        window.google.accounts.id.initialize({
-          client_id: googleClientId,
-          auto_select: false,
-          callback: (resp: { credential: string }) => loginWithGoogleRef.current(resp.credential, true),
-        });
-        const hostWidth = googleMountRef.current.parentElement?.offsetWidth || 200;
-        window.google.accounts.id.renderButton(googleMountRef.current, {
-          theme: 'outline',
-          size: 'large',
-          text: 'continue_with',
-          shape: 'rectangular',
-          width: Math.min(400, Math.max(50, hostWidth)),
-        });
-      })
-      .catch(() => {
-        if (alive) setGoogleGsiUnavailable(true);
-      });
-    return () => {
-      alive = false;
-    };
-  }, [googleClientId]);
 
   const handleGoogleUnavailable = () => {
     setNotice('Đăng ký với Google hiện không khả dụng. Vui lòng tạo tài khoản bằng email.');
@@ -348,29 +278,12 @@ const RegisterPage: React.FC = () => {
                 </p>
               </div>
 
-              <div className="relative h-11 w-full overflow-hidden rounded-xl border border-outline bg-card shadow-sm transition-colors hover:bg-surface-low">
-                <span
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 flex items-center justify-center gap-2.5 text-body-md font-semibold text-ink"
-                >
-                  <GoogleIcon />
-                  <span>Đăng ký nhanh với Google</span>
-                </span>
-                <div
-                  ref={googleMountRef}
-                  className={`absolute inset-0 flex items-start justify-center ${googleClientId ? 'opacity-0' : 'hidden'} [&_iframe]:h-11`}
-                />
-                {(!googleClientId || googleGsiUnavailable) && (
-                  <button
-                    type="button"
-                    aria-label="Đăng ký nhanh với Google"
-                    className="absolute inset-0 h-full w-full cursor-pointer rounded-xl border-0 bg-transparent text-[1px] text-transparent"
-                    onClick={handleGoogleUnavailable}
-                  >
-                    Đăng ký nhanh với Google
-                  </button>
-                )}
-              </div>
+              <GoogleSignInButton
+                clientId={googleClientId}
+                label="Đăng ký nhanh với Google"
+                onCredential={(credential) => void loginWithGoogle(credential, true)}
+                onUnavailable={handleGoogleUnavailable}
+              />
 
               <button
                 type="button"
