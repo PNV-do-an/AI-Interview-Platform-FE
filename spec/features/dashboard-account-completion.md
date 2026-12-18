@@ -51,14 +51,13 @@ Lưu ý hệ quả thật (đừng viết sai copy): bật 2FA **không** thu h�
 ## 5. Khối mockup BỎ + lý do
 
 - `/account` — "điểm an toàn 85%", "Kênh nhận thông báo", 4 công tắc thông báo, "Tài khoản liên kết" (Google/GitHub/LinkedIn), "Danger Zone", "Mẹo từ trợ lý AI 40%": inventory BE không có endpoint/field nào (không có NotificationController, không có trường security score). Giữ nguyên chữ mockup + `DemoTag` như hiện tại.
-- `/dashboard` — "Năng lực cốt lõi AI" (4 thanh % theo từng năng lực): BE chỉ có `overallScore` tổng của mỗi phiên, không có điểm từng chiều. "Mẹo vàng 40% tỷ lệ đỗ": không có dữ liệu tỷ lệ đỗ. Cả hai đã dán nhãn "Khối demo" + chữ giải thích, giữ nguyên.
+- `/dashboard` — "Năng lực cốt lõi AI" hiện lấy trung bình rubric đã lưu qua `GET /api/v1/mock-interviews/my/competencies`; không có chiều nào thì hiển thị "Chưa có dữ liệu". "Mẹo vàng 40% tỷ lệ đỗ" vẫn là demo vì không có dữ liệu tỷ lệ đỗ.
 - `/two-factor` — tab "Khóa bảo mật" và "Tin nhắn dự phòng": BE chỉ có một kênh TOTP. (Xử lý theo chốt câu 9.4.)
 
 ## 6. Việc backend cần làm (nếu có)
 
-Kỳ này **không cần BE** — wave 010 đã đóng đủ. Nếu sau này anh muốn 2 khối demo của dashboard thành thật, cần endpoint mới, ví dụ:
+Wave này đã bổ sung endpoint tổng hợp rubric cho khối năng lực. Tỷ lệ đỗ chưa được triển khai; nếu cần, endpoint aggregate riêng sẽ cần:
 
-- `GET /api/v1/mock-interviews/my/skills-summary` → `{skills: [{label, pct}]}` gộp điểm theo chiều năng lực từ các phiên đã chấm (hiện rubric 5 chiều chỉ nằm trong từng phiên AVATAR, chưa có tổng hợp).
 - Tỷ lệ đỗ vòng phỏng vấn → đếm từ bảng `applications` (status ACCEPTED / tổng SCHEDULED+INTERVIEWED) — chưa có endpoint aggregate cho role USER.
 
 ## 7. Test cases

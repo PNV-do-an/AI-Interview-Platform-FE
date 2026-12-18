@@ -3,6 +3,7 @@ import { ApiResponse } from '../models/Api.model';
 import { PagedResponse } from '../models/User.model';
 import {
   InterviewAnswer,
+  InterviewCompetencyScores,
   InterviewEvaluationRequest,
   InterviewReport,
   InterviewResult,
@@ -30,6 +31,9 @@ const InterviewService = {
 
   getMySessions: (params: { page?: number; size?: number }) =>
     httpService.get<ApiResponse<PagedResponse<InterviewSession>>>(`${BASE}/my`, { params }),
+
+  getMyCompetencyScores: () =>
+    httpService.get<ApiResponse<InterviewCompetencyScores>>(`${BASE}/my/competencies`),
 
   getResult: (id: number) =>
     httpService.get<ApiResponse<InterviewResult>>(`${BASE}/${id}`),
