@@ -47,6 +47,7 @@ export interface JobDetail {
   salaryMax?: number | null;
   equityBand?: string | null;
   annualBonus?: string | null;
+  benefits?: string | null;
   aiScreeningEnabled?: boolean | null;
   aiScreeningTrack?: AiScreeningTrack | null;
   aiScreeningPassScore?: number | null;
@@ -73,6 +74,7 @@ export interface JobRequest {
   salaryMax?: number;
   equityBand?: string;
   annualBonus?: string;
+  benefits?: string;
   aiScreeningEnabled?: boolean;
   aiScreeningTrack?: AiScreeningTrack | null;
   aiScreeningPassScore?: number | null;
