@@ -181,6 +181,7 @@ export interface ModerationJobDetail {
     salaryMax: number | null;
     equityBand: string;
     annualBonus: string;
+    benefits: string | null;
     aiScreeningEnabled: boolean;
     aiScreeningTrack: AiScreeningTrack;
     aiScreeningPassScore: number;

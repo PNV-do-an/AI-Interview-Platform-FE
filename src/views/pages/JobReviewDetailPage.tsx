@@ -49,13 +49,6 @@ const CHECKLIST = [
   { title: 'Thông tin doanh nghiệp hợp lệ', desc: 'Email doanh nghiệp và mã tin trùng khớp hồ sơ' },
 ];
 
-const DEMO_BENEFITS = [
-  'Mức lương cạnh tranh đúng theo dải đã công khai, thưởng tháng 13 cùng thưởng dự án định kỳ.',
-  'Chính sách làm việc linh hoạt theo mô hình đã kê khai trong tin tuyển dụng.',
-  'Đóng bảo hiểm đầy đủ theo quy định pháp luật và gói bảo hiểm sức khỏe cho nhân viên.',
-  'Cung cấp thiết bị làm việc và ngân sách đào tạo công nghệ hằng năm.',
-];
-
 const REJECT_REASONS = [
   'Thiếu thông tin quan trọng (Lương, yêu cầu chi tiết)',
   'Nội dung không phù hợp / Vi phạm quy tắc cộng đồng',
@@ -245,7 +238,10 @@ const JobReviewDetailPage: React.FC = () => {
     : (WORKPLACE_VN[job.workplaceModel] ?? null);
   const skills = splitCsv(job.requiredSkills);
   const focusAreas = splitCsv(job.aiQuestionFocusAreas);
-  const realBenefits = [job.annualBonus, job.equityBand].map((v) => (v ?? '').trim()).filter(Boolean);
+  const realBenefits = [
+    ...(job.benefits ?? '').split(/\r?\n/).map((value) => value.trim()).filter(Boolean),
+    ...[job.annualBonus, job.equityBand].map((value) => (value ?? '').trim()).filter(Boolean),
+  ];
   const timeline = detail.timeline ?? [];
 
   return (
@@ -374,7 +370,9 @@ const JobReviewDetailPage: React.FC = () => {
             <div className="h-px bg-surface-container" />
             <Section title="Yêu cầu ứng viên" items={splitLines(job.requirements)} dot="bg-primary" />
             <div className="h-px bg-surface-container" />
-            <Section title="Quyền lợi & Đãi ngộ" items={realBenefits.length ? realBenefits : DEMO_BENEFITS} dot="bg-secondary-teal" />
+            {realBenefits.length > 0 && (
+              <Section title="Quyền lợi & Đãi ngộ" items={realBenefits} dot="bg-secondary-teal" />
+            )}
 
             <div className="bg-surface-container-low rounded-xl p-space-md space-y-space-sm border border-surface-container">
               <div className="flex items-center justify-between gap-space-sm flex-wrap">

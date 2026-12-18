@@ -37,15 +37,10 @@ const STEP_TITLES = [
   'Cấu hình sàng lọc AI',
 ];
 
-const DEPARTMENTS = [
-  'Platform Infrastructure',
-  'Core Architecture & Data',
-  'AI Runtime Operations',
-  'Site Reliability Engineering',
-  'Distributed Computing Group',
-];
-
 const EXPERIENCE_LEVELS = [
+  'Internship',
+  'Fresher',
+  'Junior',
   'Senior (5-8+ yrs)',
   'Staff / Principal (8+ yrs)',
   'Mid-Level (3-5 yrs)',
@@ -60,6 +55,7 @@ const EMPLOYMENT_TYPES = [
 ];
 
 const CURRENCIES = [
+  { value: 'VND', label: 'VND (₫) - Đồng Việt Nam' },
   { value: 'USD', label: 'USD ($) - Đô la Mỹ' },
   { value: 'EUR', label: 'EUR (€) - Đồng euro' },
   { value: 'CAD', label: 'CAD ($) - Đô la Canada' },
@@ -67,6 +63,7 @@ const CURRENCIES = [
 ];
 
 const CURRENCY_SYMBOLS: Record<string, string> = {
+  VND: '₫',
   USD: '$',
   EUR: '€',
   CAD: 'C$',
@@ -108,6 +105,7 @@ interface JobFormState {
   salaryMax: string;
   equityBand: string;
   annualBonus: string;
+  benefits: string;
   aiScreeningEnabled: boolean;
   aiScreeningTrack: '' | AiScreeningTrack;
   aiScreeningPassScore: number;
@@ -132,11 +130,12 @@ const emptyForm = (): JobFormState => ({
   timezoneRequirement: '',
   requiredSkills: [],
   description: '',
-  salaryCurrency: 'USD',
+  salaryCurrency: 'VND',
   salaryMin: '',
   salaryMax: '',
   equityBand: '',
   annualBonus: '',
+  benefits: '',
   aiScreeningEnabled: false,
   aiScreeningTrack: '',
   aiScreeningPassScore: 80,
@@ -163,6 +162,7 @@ const jobToForm = (job: JobDetail): JobFormState => ({
   salaryMax: job.salaryMax != null ? String(job.salaryMax) : '',
   equityBand: job.equityBand ?? '',
   annualBonus: job.annualBonus ?? '',
+  benefits: job.benefits ?? '',
   aiScreeningEnabled: Boolean(job.aiScreeningEnabled),
   aiScreeningTrack: job.aiScreeningTrack ?? '',
   aiScreeningPassScore: job.aiScreeningPassScore ?? 80,
@@ -238,6 +238,7 @@ const buildPayload = (form: JobFormState): JobRequest => {
     salaryCurrency: form.salaryCurrency,
     equityBand: form.equityBand.trim(),
     annualBonus: form.annualBonus.trim(),
+    benefits: form.benefits.trim(),
     aiScreeningEnabled: form.aiScreeningEnabled,
   };
 
@@ -273,6 +274,7 @@ const validateForm = (form: JobFormState, step?: number): Record<string, string>
   }
 
   if (step === undefined || step === 2) {
+    if (form.benefits.length > 5000) errors.benefits = 'Phúc lợi tối đa 5000 ký tự.';
     const min = parseSalary(form.salaryMin);
     const max = parseSalary(form.salaryMax);
     if (form.salaryMin.trim() && (min == null || min <= 0 || !Number.isInteger(min))) {
@@ -305,7 +307,7 @@ const isFormValid = (form: JobFormState): boolean => Object.keys(validateForm(fo
 
 const firstErrorStep = (errors: Record<string, string>): number => {
   if (errors.title || errors.companyName || errors.timezoneRequirement) return 0;
-  if (errors.salaryMin || errors.salaryMax) return 2;
+  if (errors.salaryMin || errors.salaryMax || errors.benefits) return 2;
   if (errors.aiScreeningTrack || errors.aiScreeningPassScore) return 3;
   return 0;
 };
@@ -1389,20 +1391,14 @@ const JobFormPage: React.FC = () => {
                         </Field>
 
                         <Field label="Phòng ban">
-                          <select
+                          <input
                             value={form.department}
                             onChange={(event) => updateField('department', event.target.value)}
                             disabled={formLocked}
+                            maxLength={100}
+                            placeholder="VD: Phát triển phần mềm"
                             className={disabledInputClass}
-                          >
-                            <option value="">Chọn phòng ban</option>
-                            {form.department && !DEPARTMENTS.includes(form.department) && (
-                              <option value={form.department}>{form.department}</option>
-                            )}
-                            {DEPARTMENTS.map((department) => (
-                              <option key={department} value={department}>{department}</option>
-                            ))}
-                          </select>
+                          />
                         </Field>
 
                         <Field label="Cấp bậc">
@@ -1480,7 +1476,7 @@ const JobFormPage: React.FC = () => {
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <div>
                         <Field label="Địa điểm làm việc chính">
                           <input
                             value={form.location}
@@ -1490,6 +1486,9 @@ const JobFormPage: React.FC = () => {
                             className={disabledInputClass}
                           />
                         </Field>
+                      </div>
+                      <details open={Boolean(form.timezoneRequirement)} className="rounded-lg border border-outline p-3">
+                        <summary className="cursor-pointer text-body-md font-medium text-ink">Yêu cầu múi giờ (tùy chọn)</summary>
                         <Field
                           label="Yêu cầu múi giờ"
                           error={errors.timezoneRequirement}
@@ -1504,7 +1503,7 @@ const JobFormPage: React.FC = () => {
                             className={`${disabledInputClass} ${errors.timezoneRequirement ? 'border-error' : ''}`}
                           />
                         </Field>
-                      </div>
+                      </details>
                     </Section>
                   </>
                 )}
@@ -1570,7 +1569,7 @@ const JobFormPage: React.FC = () => {
                           value={form.salaryMin}
                           onChange={(event) => updateField('salaryMin', event.target.value)}
                           disabled={formLocked}
-                          placeholder="VD: 165000"
+                          placeholder="VD: 15000000"
                           aria-invalid={Boolean(errors.salaryMin)}
                           className={`${disabledInputClass} ${errors.salaryMin ? 'border-error' : ''}`}
                         />
@@ -1585,14 +1584,25 @@ const JobFormPage: React.FC = () => {
                           value={form.salaryMax}
                           onChange={(event) => updateField('salaryMax', event.target.value)}
                           disabled={formLocked}
-                          placeholder="VD: 210000"
+                          placeholder="VD: 30000000"
                           aria-invalid={Boolean(errors.salaryMax)}
                           className={`${disabledInputClass} ${errors.salaryMax ? 'border-error' : ''}`}
                         />
                       </Field>
                     </div>
 
-                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                    <Field label="Thưởng hàng năm">
+                      <input
+                        value={form.annualBonus}
+                        onChange={(event) => updateField('annualBonus', event.target.value)}
+                        disabled={formLocked}
+                        maxLength={200}
+                        placeholder="VD: 15% theo hiệu suất"
+                        className={disabledInputClass}
+                      />
+                    </Field>
+                    <details open={Boolean(form.equityBand)} className="rounded-lg border border-outline p-3">
+                      <summary className="cursor-pointer text-body-md font-medium text-ink">Cổ phần (tùy chọn)</summary>
                       <Field label="Mức cổ phần thưởng">
                         <input
                           value={form.equityBand}
@@ -1603,17 +1613,19 @@ const JobFormPage: React.FC = () => {
                           className={disabledInputClass}
                         />
                       </Field>
-                      <Field label="Thưởng hàng năm">
-                        <input
-                          value={form.annualBonus}
-                          onChange={(event) => updateField('annualBonus', event.target.value)}
-                          disabled={formLocked}
-                          maxLength={200}
-                          placeholder="VD: 15% theo hiệu suất"
-                          className={disabledInputClass}
-                        />
-                      </Field>
-                    </div>
+                    </details>
+                    <Field label="Phúc lợi" error={errors.benefits} hint={`${form.benefits.length}/5000`}>
+                      <textarea
+                        value={form.benefits}
+                        onChange={(event) => updateField('benefits', event.target.value)}
+                        disabled={formLocked}
+                        maxLength={5000}
+                        rows={5}
+                        placeholder="Mỗi phúc lợi một dòng"
+                        aria-invalid={Boolean(errors.benefits)}
+                        className={`${disabledInputClass} ${errors.benefits ? 'border-error' : ''}`}
+                      />
+                    </Field>
                   </Section>
                 )}
 
@@ -1708,7 +1720,7 @@ const JobFormPage: React.FC = () => {
 
                       <div className="flex flex-col gap-2">
                         <span className="text-label-md font-medium text-ink">
-                          Trọng số câu hỏi (chọn được nhiều)
+                          Gợi ý trọng tâm câu hỏi (tùy chọn)
                         </span>
                         <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                           {focusOptions.map((area) => (

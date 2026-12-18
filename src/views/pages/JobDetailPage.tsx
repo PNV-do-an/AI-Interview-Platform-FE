@@ -146,6 +146,12 @@ const JobDetailPage: React.FC = () => {
               <div className={`text-body-md text-ink ${richTextContentClass}`} dangerouslySetInnerHTML={{ __html: job.requirements }} />
             </Card>
           )}
+          {job.benefits?.trim() && (
+            <Card>
+              <h2 className="m-0 mb-2 text-headline-sm text-ink">Phúc lợi</h2>
+              <p className="m-0 whitespace-pre-line text-body-md text-ink">{job.benefits}</p>
+            </Card>
+          )}
           {skills.length > 0 && (
             <Card>
               <h2 className="m-0 mb-2 text-headline-sm text-ink">Kỹ năng yêu cầu</h2>
