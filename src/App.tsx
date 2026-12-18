@@ -1,86 +1,86 @@
-import React from 'react';
+import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { usePublicSettings } from './hooks/usePublicSettings';
 import ProtectedRoute from './views/components/ProtectedRoute';
-import AppLayout from './views/layout/AppLayout';
-import CandidateLayout from './views/layout/CandidateLayout';
-import EmployerLayout from './views/layout/EmployerLayout';
-import AdminLayout from './views/layout/AdminLayout';
 import LoginPage from './views/pages/LoginPage';
-import RegisterPage from './views/pages/RegisterPage';
-import DashboardPage from './views/pages/DashboardPage';
-import AdminUserManagementPage from './views/pages/AdminUserManagementPage';
-import AdminAuditLogPage from './views/pages/AdminAuditLogPage';
-import AdminCategoryPage from './views/pages/AdminCategoryPage';
-import AdminCvTemplatePage from './views/pages/AdminCvTemplatePage';
-import UnauthorizedPage from './views/pages/UnauthorizedPage';
-import ForgotPasswordPage from './views/pages/ForgotPasswordPage';
-import ResetPasswordPage from './views/pages/ResetPasswordPage';
-import VerifyEmailPage from './views/pages/VerifyEmailPage';
-import CheckEmailPage from './views/pages/CheckEmailPage';
-import JobsPage from './views/pages/JobsPage';
-import JobDetailPage from './views/pages/JobDetailPage';
-import JobFormPage from './views/pages/JobFormPage';
-import MyJobsPage from './views/pages/MyJobsPage';
+const AppLayout = lazy(() => import('./views/layout/AppLayout'));
+const CandidateLayout = lazy(() => import('./views/layout/CandidateLayout'));
+const EmployerLayout = lazy(() => import('./views/layout/EmployerLayout'));
+const AdminLayout = lazy(() => import('./views/layout/AdminLayout'));
+const RegisterPage = lazy(() => import('./views/pages/RegisterPage'));
+const DashboardPage = lazy(() => import('./views/pages/DashboardPage'));
+const AdminUserManagementPage = lazy(() => import('./views/pages/AdminUserManagementPage'));
+const AdminAuditLogPage = lazy(() => import('./views/pages/AdminAuditLogPage'));
+const AdminCategoryPage = lazy(() => import('./views/pages/AdminCategoryPage'));
+const AdminCvTemplatePage = lazy(() => import('./views/pages/AdminCvTemplatePage'));
+const UnauthorizedPage = lazy(() => import('./views/pages/UnauthorizedPage'));
+const ForgotPasswordPage = lazy(() => import('./views/pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./views/pages/ResetPasswordPage'));
+const VerifyEmailPage = lazy(() => import('./views/pages/VerifyEmailPage'));
+const CheckEmailPage = lazy(() => import('./views/pages/CheckEmailPage'));
+const JobsPage = lazy(() => import('./views/pages/JobsPage'));
+const JobDetailPage = lazy(() => import('./views/pages/JobDetailPage'));
+const JobFormPage = lazy(() => import('./views/pages/JobFormPage'));
+const MyJobsPage = lazy(() => import('./views/pages/MyJobsPage'));
 // TẠM TẮT (24/11/2026, theo yêu cầu): tính năng đặt lịch phỏng vấn — giữ file, chỉ comment route/nav.
 // import MySlotsPage from './views/pages/MySlotsPage';
 // import InterviewCalendarPage from './views/pages/InterviewCalendarPage';
-import MyApplicationsPage from './views/pages/MyApplicationsPage';
-import CandidateProfilePage from './views/pages/CandidateProfilePage';
+const MyApplicationsPage = lazy(() => import('./views/pages/MyApplicationsPage'));
+const CandidateProfilePage = lazy(() => import('./views/pages/CandidateProfilePage'));
 // import MyInterviewsPage from './views/pages/MyInterviewsPage';
-import CandidateAccountPage from './views/pages/CandidateAccountPage';
-import MockInterviewHistoryPage from './views/pages/MockInterviewHistoryPage';
-import MockInterviewsPage from './views/pages/MockInterviewsPage';
-import MockInterviewsPublicPage from './views/pages/MockInterviewsPublicPage';
-import MockInterviewSessionPage from './views/pages/MockInterviewSessionPage';
-import MockInterviewResultPage from './views/pages/MockInterviewResultPage';
-import CvAnalyzerPage from './views/pages/CvAnalyzerPage';
+const CandidateAccountPage = lazy(() => import('./views/pages/CandidateAccountPage'));
+const MockInterviewHistoryPage = lazy(() => import('./views/pages/MockInterviewHistoryPage'));
+const MockInterviewsPage = lazy(() => import('./views/pages/MockInterviewsPage'));
+const MockInterviewsPublicPage = lazy(() => import('./views/pages/MockInterviewsPublicPage'));
+const MockInterviewSessionPage = lazy(() => import('./views/pages/MockInterviewSessionPage'));
+const MockInterviewResultPage = lazy(() => import('./views/pages/MockInterviewResultPage'));
+const CvAnalyzerPage = lazy(() => import('./views/pages/CvAnalyzerPage'));
 // CvBuilderPage được render qua PublicCvBuilderPage (route public)
-import CoverLettersPage from './views/pages/CoverLettersPage';
-import StudyProgramsPage from './views/pages/StudyProgramsPage';
-import StudyProgramDetailPage from './views/pages/StudyProgramDetailPage';
-import PackagesPage from './views/pages/PackagesPage';
-import PublicPricingPage from './views/pages/PublicPricingPage';
-import MyOrdersPage from './views/pages/MyOrdersPage';
-import PaymentResultPage from './views/pages/PaymentResultPage';
-import PaymentsPage from './views/pages/PaymentsPage';
-import AiCreditsPage from './views/pages/AiCreditsPage';
+const CoverLettersPage = lazy(() => import('./views/pages/CoverLettersPage'));
+const StudyProgramsPage = lazy(() => import('./views/pages/StudyProgramsPage'));
+const StudyProgramDetailPage = lazy(() => import('./views/pages/StudyProgramDetailPage'));
+const PackagesPage = lazy(() => import('./views/pages/PackagesPage'));
+const PublicPricingPage = lazy(() => import('./views/pages/PublicPricingPage'));
+const MyOrdersPage = lazy(() => import('./views/pages/MyOrdersPage'));
+const PaymentResultPage = lazy(() => import('./views/pages/PaymentResultPage'));
+const PaymentsPage = lazy(() => import('./views/pages/PaymentsPage'));
+const AiCreditsPage = lazy(() => import('./views/pages/AiCreditsPage'));
 // TẠM TẮT (24/11/2026): luồng booking/mentor.
 // import MyBookingsPage from './views/pages/MyBookingsPage';
 // import MentorPricingPage from './views/pages/MentorPricingPage';
-import WithdrawalsPage from './views/pages/WithdrawalsPage';
-import AdminPaymentMetricsPage from './views/pages/AdminPaymentMetricsPage';
-import AdminOrdersPage from './views/pages/AdminOrdersPage';
-import AdminWithdrawalsPage from './views/pages/AdminWithdrawalsPage';
-import AdminPositionsPage from './views/pages/AdminPositionsPage';
-import PackageManagementPage from './views/pages/PackageManagementPage';
-import EmployerReviewsPage from './views/pages/EmployerReviewsPage';
-import BugReportsPage from './views/pages/BugReportsPage';
-import AdminFeedbackPage from './views/pages/AdminFeedbackPage';
-import LandingPage from './views/pages/LandingPage';
+const WithdrawalsPage = lazy(() => import('./views/pages/WithdrawalsPage'));
+const AdminPaymentMetricsPage = lazy(() => import('./views/pages/AdminPaymentMetricsPage'));
+const AdminOrdersPage = lazy(() => import('./views/pages/AdminOrdersPage'));
+const AdminWithdrawalsPage = lazy(() => import('./views/pages/AdminWithdrawalsPage'));
+const AdminPositionsPage = lazy(() => import('./views/pages/AdminPositionsPage'));
+const PackageManagementPage = lazy(() => import('./views/pages/PackageManagementPage'));
+const EmployerReviewsPage = lazy(() => import('./views/pages/EmployerReviewsPage'));
+const BugReportsPage = lazy(() => import('./views/pages/BugReportsPage'));
+const AdminFeedbackPage = lazy(() => import('./views/pages/AdminFeedbackPage'));
+const LandingPage = lazy(() => import('./views/pages/LandingPage'));
 // TẠM TẮT (24/11/2026): trang marketing "Chuyên gia Mentor".
 // import MentorsPage from './views/pages/MentorsPage';
-import PublicJobBoardPage from './views/pages/PublicJobBoardPage';
-import PublicCvBuilderPage from './views/pages/PublicCvBuilderPage';
-import TwoFactorPage from './views/pages/TwoFactorPage';
-import MagicLinkPage from './views/pages/MagicLinkPage';
-import DeviceCheckPage from './views/pages/DeviceCheckPage';
-import JobApprovalPage from './views/pages/JobApprovalPage';
-import JobReviewDetailPage from './views/pages/JobReviewDetailPage';
-import JobModerationHistoryPage from './views/pages/JobModerationHistoryPage';
-import AdminDashboardPage from './views/pages/AdminDashboardPage';
-import AdminUserDetailPage from './views/pages/AdminUserDetailPage';
-import AdminSystemSettingsPage from './views/pages/AdminSystemSettingsPage';
-import AdminAccountSettingsPage from './views/pages/AdminAccountSettingsPage';
-import AdminStudyContentPage from './views/pages/AdminStudyContentPage';
-import AdminAiPricingPage from './views/pages/AdminAiPricingPage';
-import CandidateEvaluationPage from './views/pages/CandidateEvaluationPage';
-import RubricStudioPage from './views/pages/RubricStudioPage';
-import HiringAnalyticsPage from './views/pages/HiringAnalyticsPage';
-import NotificationsPage from './views/pages/NotificationsPage';
-import NotFoundPage from './views/pages/NotFoundPage';
-import StaffProfilePage from './views/pages/StaffProfilePage';
+const PublicJobBoardPage = lazy(() => import('./views/pages/PublicJobBoardPage'));
+const PublicCvBuilderPage = lazy(() => import('./views/pages/PublicCvBuilderPage'));
+const TwoFactorPage = lazy(() => import('./views/pages/TwoFactorPage'));
+const MagicLinkPage = lazy(() => import('./views/pages/MagicLinkPage'));
+const DeviceCheckPage = lazy(() => import('./views/pages/DeviceCheckPage'));
+const JobApprovalPage = lazy(() => import('./views/pages/JobApprovalPage'));
+const JobReviewDetailPage = lazy(() => import('./views/pages/JobReviewDetailPage'));
+const JobModerationHistoryPage = lazy(() => import('./views/pages/JobModerationHistoryPage'));
+const AdminDashboardPage = lazy(() => import('./views/pages/AdminDashboardPage'));
+const AdminUserDetailPage = lazy(() => import('./views/pages/AdminUserDetailPage'));
+const AdminSystemSettingsPage = lazy(() => import('./views/pages/AdminSystemSettingsPage'));
+const AdminAccountSettingsPage = lazy(() => import('./views/pages/AdminAccountSettingsPage'));
+const AdminStudyContentPage = lazy(() => import('./views/pages/AdminStudyContentPage'));
+const AdminAiPricingPage = lazy(() => import('./views/pages/AdminAiPricingPage'));
+const CandidateEvaluationPage = lazy(() => import('./views/pages/CandidateEvaluationPage'));
+const RubricStudioPage = lazy(() => import('./views/pages/RubricStudioPage'));
+const HiringAnalyticsPage = lazy(() => import('./views/pages/HiringAnalyticsPage'));
+const NotificationsPage = lazy(() => import('./views/pages/NotificationsPage'));
+const NotFoundPage = lazy(() => import('./views/pages/NotFoundPage'));
+const StaffProfilePage = lazy(() => import('./views/pages/StaffProfilePage'));
 
 /** Trang chủ: tiếp thị cho người chưa đăng nhập, vào thẳng workspace cho người đã đăng nhập. */
 const HomeRoute: React.FC = () => {
@@ -104,6 +104,7 @@ const App: React.FC = () => {
   return (
     <BrowserRouter>
       <AuthProvider>
+        <Suspense fallback={<div role="status" className="p-6 text-slate-600">Đang tải trang...</div>}>
         <Routes>
           {/* Public routes */}
           <Route path="/" element={<HomeRoute />} />
@@ -229,6 +230,7 @@ const App: React.FC = () => {
           {/* Default: URL không khớp route nào -> trang 404 (SCR-31), không âm thầm đổi hướng */}
           <Route path="*" element={<NotFoundPage />} />
         </Routes>
+        </Suspense>
       </AuthProvider>
     </BrowserRouter>
   );
