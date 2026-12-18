@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import AuthService from '../../services/auth.service';
 import { readApiErrorMessage } from '../../utils/apiError';
@@ -25,6 +25,8 @@ const COMPANY_CHIPS = ['VNG', 'FPT SOFTWARE', 'VIETTEL', 'SHOPEE', 'PAYOS'];
 
 const LoginPage: React.FC = () => {
   const { login, loginWithGoogle, loginWithGithub, loading, error, errorStatus } = useAuth();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [form, setForm] = useState({ email: '', password: '' });
   const [rememberMe, setRememberMe] = useState(true);
   const [showPassword, setShowPassword] = useState(false);
@@ -34,6 +36,14 @@ const LoginPage: React.FC = () => {
   const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
   const [resendError, setResendError] = useState('');
   const [resendCooldown, setResendCooldown] = useState(0);
+
+  // Thông báo chuyển từ màn khác (vd. tạm khóa / xóa tài khoản) chỉ hiện một lần.
+  useEffect(() => {
+    const stateNotice = (location.state as { notice?: string } | null)?.notice;
+    if (!stateNotice) return;
+    setNotice(stateNotice);
+    navigate(`${location.pathname}${location.search}`, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate]);
 
   useEffect(() => {
     if (resendCooldown <= 0) return undefined;
