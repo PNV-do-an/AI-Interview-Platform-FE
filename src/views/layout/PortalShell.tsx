@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import BrandLogo from '../components/BrandLogo';
+import BrandLogo, { LogoMark } from '../components/BrandLogo';
 
 export interface PortalNavItem {
   to: string;
@@ -66,7 +66,7 @@ const PortalShell: React.FC<PortalShellProps> = ({
       <header className="sticky top-0 z-40 border-b border-[#28212e]/10 bg-[#f3efe6]/90 backdrop-blur-xl">
         <div className="mx-auto flex min-h-[72px] max-w-[1600px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <Link to={homeTo} className="flex shrink-0 items-center gap-2.5 no-underline" aria-label="AI Interview — Tổng quan">
-            <span className="flex size-10 items-center justify-center rounded-[14px] border border-[#604273]/20 bg-[#e9dff0]"><BrandLogo markClass="h-7" nameClass="hidden" /></span>
+             <span className="flex size-10 items-center justify-center rounded-[14px] border border-[#604273]/20 bg-[#e9dff0]"><LogoMark className="h-7" /></span>
             <span className="hidden flex-col leading-none sm:flex">
               <span className="text-sm font-bold tracking-[-0.04em] text-[#28212e]">AI Interview</span>
               <span className="mt-1 font-mono text-[9px] font-bold uppercase tracking-[0.14em] text-[#6f6675]">{roleLabel} / workspace</span>
