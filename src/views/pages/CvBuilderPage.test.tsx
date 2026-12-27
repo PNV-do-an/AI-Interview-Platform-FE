@@ -46,6 +46,30 @@ beforeEach(() => {
 });
 
 describe('CvBuilderPage', () => {
+  it.each(['Modern', 'Editorial', 'Sidebar', 'Executive'])('selects the %s layout and keeps it in the preview', (name) => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(`Chọn mẫu này ${name}`) }));
+
+    expect(screen.getByLabelText('Bản xem trước CV được cập nhật theo nội dung biểu mẫu'))
+      .toHaveClass(`cv-template-${name.toLowerCase()}`);
+    const preview = screen.getByLabelText('Bản xem trước CV được cập nhật theo nội dung biểu mẫu');
+    expect(preview.querySelector('.cv-resume-body > .cv-resume-main')).toBeInTheDocument();
+    expect(preview.querySelector('.cv-resume-body > .cv-resume-side')).toBeInTheDocument();
+  });
+
+  it('places experience and skills in separate columns in the Sidebar layout', () => {
+    renderPage();
+    fireEvent.click(screen.getByRole('button', { name: /Chọn mẫu này Sidebar/ }));
+    fireEvent.change(screen.getByLabelText('Kỹ năng chuyên môn'), { target: { value: 'Figma, UX Research' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Thêm' })[0]);
+    fireEvent.change(screen.getByLabelText('Chức danh'), { target: { value: 'UX Designer' } });
+
+    const preview = screen.getByLabelText('Bản xem trước CV được cập nhật theo nội dung biểu mẫu');
+    expect(preview.querySelector('.cv-resume-main')).toHaveTextContent('UX Designer');
+    expect(preview.querySelector('.cv-resume-side')).toHaveTextContent('Figma');
+    expect(preview.querySelector('.cv-resume-side')).not.toHaveTextContent('UX Designer');
+  });
+
   it('updates the live CV preview as profile fields change', () => {
     renderPage();
     openClassicTemplate();

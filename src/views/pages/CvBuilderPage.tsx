@@ -18,7 +18,39 @@ const FALLBACK_TEMPLATES: CvTemplate[] = [
   { id: 'classic', name: 'Classic', description: 'Truyền thống, chuyên nghiệp', layoutKey: 'classic', active: true, sortOrder: 10 },
   { id: 'modern', name: 'Modern', description: 'Hiện đại, năng động', layoutKey: 'modern', active: true, sortOrder: 20 },
   { id: 'minimal', name: 'Minimal', description: 'Tối giản, thanh lịch', layoutKey: 'minimal', active: true, sortOrder: 30 },
+  { id: 'editorial', name: 'Editorial', description: 'Tiêu đề nổi bật, phong cách tạp chí', layoutKey: 'editorial', active: true, sortOrder: 40 },
+  { id: 'sidebar', name: 'Sidebar', description: 'Hai cột với thanh thông tin xanh đậm', layoutKey: 'sidebar', active: true, sortOrder: 50 },
+  { id: 'executive', name: 'Executive', description: 'Trang nhã với điểm nhấn vàng đồng', layoutKey: 'executive', active: true, sortOrder: 60 },
 ];
+
+/** Bản thu nhỏ dùng nội dung minh họa; CV thật luôn lấy dữ liệu của ứng viên. */
+const TemplateThumbnail: React.FC<{ layout: string }> = ({ layout }) => (
+  <div className={`cv-template-thumbnail cv-template-thumbnail--${layout}`} aria-hidden="true">
+    <div className="cv-thumb-header">
+      <span className="cv-thumb-kicker">PROFILE / 2026</span>
+      <strong className="cv-thumb-name">LINH NGUYỄN</strong>
+      <span className="cv-thumb-role">PRODUCT DESIGNER</span>
+      <span className="cv-thumb-contact">linh@email.com · Hà Nội</span>
+    </div>
+    <div className="cv-thumb-body">
+      <div className="cv-thumb-aside">
+        <strong className="cv-thumb-heading">HỌC VẤN</strong>
+        <b>Cử nhân Thiết kế</b>
+        <span>ĐH Kiến trúc Hà Nội</span>
+        <strong className="cv-thumb-heading">KỸ NĂNG</strong>
+        <p>UX Research<br />Figma<br />Design System</p>
+      </div>
+      <div className="cv-thumb-main">
+        <strong className="cv-thumb-heading">GIỚI THIỆU</strong>
+        <p>Thiết kế sản phẩm số tập trung vào trải nghiệm người dùng.</p>
+        <strong className="cv-thumb-heading">KINH NGHIỆM</strong>
+        <b>Senior Product Designer</b>
+        <span>Studio North · 2022–2026</span>
+        <p>Xây dựng sản phẩm và hệ thống thiết kế.</p>
+      </div>
+    </div>
+  </div>
+);
 
 const Field: React.FC<{
   id: string;
@@ -340,22 +372,8 @@ const CvBuilderPage: React.FC = () => {
               onClick={() => { setTemplateId(option.id); setStep('builder'); clearMessages(); setLocalError(''); setAuthNotice(false); }}
               className="group flex flex-col gap-3 rounded-2xl border border-[#d9d0c3] bg-[#fffdf7] p-5 text-left transition hover:border-[#604273] hover:shadow-lg"
             >
-              <div className={`cv-template-${option.layoutKey || 'classic'} relative h-48 overflow-hidden rounded-xl border border-[#d9d0c3] bg-[#f3efe6] p-4`}>
-                <div className="flex flex-col gap-2">
-                  <div className="h-3 w-2/3 rounded bg-[#604273]/20" />
-                  <div className="h-2 w-1/2 rounded bg-[#6f6675]/20" />
-                  <div className="mt-2 h-px w-full bg-[#d9d0c3]" />
-                  <div className="mt-2 flex flex-col gap-1.5">
-                    <div className="h-2 w-full rounded bg-[#514957]/10" />
-                    <div className="h-2 w-5/6 rounded bg-[#514957]/10" />
-                    <div className="h-2 w-4/6 rounded bg-[#514957]/10" />
-                  </div>
-                  <div className="mt-2 flex flex-wrap gap-1">
-                    <span className="h-4 w-12 rounded-full bg-[#e9dff0]" />
-                    <span className="h-4 w-10 rounded-full bg-[#e9dff0]" />
-                    <span className="h-4 w-14 rounded-full bg-[#e9dff0]" />
-                  </div>
-                </div>
+              <div className="relative flex h-64 items-center justify-center overflow-hidden rounded-xl border border-[#d9d0c3] bg-[#eee8de] p-4">
+                <TemplateThumbnail layout={option.layoutKey || 'classic'} />
                 <div className="absolute inset-0 flex items-center justify-center bg-[#604273]/0 opacity-0 transition group-hover:bg-[#604273]/5 group-hover:opacity-100">
                   <span className="rounded-full bg-[#604273] px-4 py-2 text-xs font-bold text-[#fffdf7] shadow-lg">Chọn mẫu này</span>
                 </div>
@@ -618,11 +636,11 @@ const CvBuilderPage: React.FC = () => {
               {aiCvId ? (
                 <div className="whitespace-pre-wrap text-xs leading-6 text-[#514957]">{aiContent || 'Nội dung CV do AI tạo sẽ hiển thị ở đây.'}</div>
               ) : (<>
-              <header className="border-b-2 border-[#604273] pb-5">
+              <header className="cv-resume-header border-b-2 border-[#604273] pb-5">
                 <p className="m-0 font-mono text-[9px] font-bold uppercase tracking-[0.2em] text-[#ee795f]">Career profile / Vietnam</p>
                 <h1 className="mt-3 break-words text-3xl font-bold leading-tight tracking-[-0.045em] text-[#28212e] sm:text-4xl">{name.trim() || 'Tên của bạn'}</h1>
                 <p className="mt-2 text-base font-semibold text-[#604273]">{title.trim() || 'Vị trí nghề nghiệp'}</p>
-                <div className="mt-4 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px] leading-5 text-[#6f6675]">
+                <div className="cv-resume-contact mt-4 flex flex-wrap gap-x-3 gap-y-1 font-mono text-[10px] leading-5 text-[#6f6675]">
                   {email && <span>{email}</span>}
                   {phone && <span>{phone}</span>}
                   {location && <span>{location}</span>}
@@ -631,15 +649,23 @@ const CvBuilderPage: React.FC = () => {
                 </div>
               </header>
 
+              <div className="cv-resume-body">
+                <div className="cv-resume-main">
               {summary.trim() && (
-                <section className="cv-builder-print-section mt-6">
+                <section className="cv-builder-print-section cv-section-summary mt-6">
                   <h2 className="mb-2 font-mono text-[10px] font-bold uppercase tracking-[0.17em] text-[#604273]">Hồ sơ</h2>
                   <p className="m-0 whitespace-pre-line text-xs leading-6 text-[#514957]">{summary}</p>
                 </section>
               )}
+              {!summary.trim() && (
+                <section className="cv-resume-placeholder mt-6">
+                  <h2>Giới thiệu</h2>
+                  <p>Tóm tắt ngắn về chuyên môn và điểm mạnh của bạn.</p>
+                </section>
+              )}
 
               {experiences.some((item) => item.role || item.company || item.details) && (
-                <section className="cv-builder-print-section mt-6">
+                <section className="cv-builder-print-section cv-section-experience mt-6">
                   <h2 className="mb-3 font-mono text-[10px] font-bold uppercase tracking-[0.17em] text-[#604273]">Kinh nghiệm</h2>
                   <div className="flex flex-col gap-4">
                     {experiences.filter((item) => item.role || item.company || item.details).map((item) => (
@@ -655,9 +681,17 @@ const CvBuilderPage: React.FC = () => {
                   </div>
                 </section>
               )}
+              {!experiences.some((item) => item.role || item.company || item.details) && (
+                <section className="cv-resume-placeholder mt-6">
+                  <h2>Kinh nghiệm</h2>
+                  <p>Vị trí · Công ty · Thành tựu nổi bật</p>
+                </section>
+              )}
 
+                </div>
+                <div className="cv-resume-side">
               {education.some((item) => item.degree || item.school) && (
-                <section className="cv-builder-print-section mt-6">
+                <section className="cv-builder-print-section cv-section-education mt-6">
                   <h2 className="mb-3 font-mono text-[10px] font-bold uppercase tracking-[0.17em] text-[#604273]">Học vấn</h2>
                   <div className="flex flex-col gap-3">
                     {education.filter((item) => item.degree || item.school).map((item) => (
@@ -672,9 +706,15 @@ const CvBuilderPage: React.FC = () => {
                   </div>
                 </section>
               )}
+              {!education.some((item) => item.degree || item.school) && (
+                <section className="cv-resume-placeholder mt-6">
+                  <h2>Học vấn</h2>
+                  <p>Bằng cấp · Trường học</p>
+                </section>
+              )}
 
               {skills.split(',').map((skill) => skill.trim()).filter(Boolean).length > 0 && (
-                <section className="cv-builder-print-section mt-6">
+                <section className="cv-builder-print-section cv-section-skills mt-6">
                   <h2 className="mb-3 font-mono text-[10px] font-bold uppercase tracking-[0.17em] text-[#604273]">Kỹ năng</h2>
                   <ul className="m-0 flex list-none flex-wrap gap-2 p-0">
                     {skills.split(',').map((skill) => skill.trim()).filter(Boolean).map((skill, index) => (
@@ -683,9 +723,17 @@ const CvBuilderPage: React.FC = () => {
                   </ul>
                 </section>
               )}
+              {!skills.split(',').some((skill) => skill.trim()) && (
+                <section className="cv-resume-placeholder mt-6">
+                  <h2>Kỹ năng</h2>
+                  <p>Liệt kê các kỹ năng phù hợp với công việc.</p>
+                </section>
+              )}
 
+                </div>
+              </div>
               {completion === 0 && (
-                <div className="mt-8 rounded-xl border border-dashed border-[#d9d0c3] p-5 text-center text-xs leading-5 text-[#6f6675]">
+                <div className="cv-resume-empty mt-8 rounded-xl border border-dashed border-[#d9d0c3] p-5 text-center text-xs leading-5 text-[#6f6675]">
                   Điền thông tin ở bên trái để bắt đầu dựng CV của bạn.
                 </div>
               )}
