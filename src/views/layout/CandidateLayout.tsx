@@ -21,6 +21,7 @@ export const CANDIDATE_QUICK_LINKS = [
   { label: 'Tạo CV', to: '/cv-builder' },
   { label: 'Hồ sơ & CV', to: '/my-profile' },
   { label: 'Gói dịch vụ & nâng cấp', to: '/packages' },
+  { label: 'Tiến độ đơn', to: '/my-applications', icon: 'timeline' },
   { label: 'AI Credit', to: '/ai-credits' },
   { label: 'Thư xin việc', to: '/cover-letters' },
   { label: 'Lộ trình ôn tập', to: '/study' },

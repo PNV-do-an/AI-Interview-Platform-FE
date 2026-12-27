@@ -1,133 +1,53 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
-import PaymentService from '../../services/payment.service';
 import OrderService from '../../services/order.service';
+import PaymentService from '../../services/payment.service';
 import { PaymentCreateRequest } from '../../models/Payment.model';
-import { ServicePackage, formatVnd } from '../../models/Order.model';
+import { formatVnd, ServicePackage } from '../../models/Order.model';
 
-const CARD = 'rounded-2xl border border-slate-200 bg-white shadow-sm';
 const BTN_PRIMARY =
   'inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white no-underline shadow-sm transition-all hover:bg-indigo-700 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60';
 const BTN_SECONDARY =
-  'inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 no-underline transition-colors hover:border-indigo-300 hover:bg-slate-50';
+  'inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 no-underline transition-colors hover:border-indigo-300 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-60';
 
-type PlanId = 'FREE' | 'PRO' | 'PREMIUM';
-
-interface UpgradePlan {
-  id: PlanId;
-  name: string;
-  tagline: string;
-  monthlyPrice: number;
-  yearlyPrice: number;
-  badge: string;
-  icon: string;
-  features: string[];
-  highlight?: boolean;
-}
-
-const UPGRADE_PLANS: UpgradePlan[] = [
-  {
-    id: 'FREE',
-    name: 'Gói 1 – Free',
-    tagline: 'Thu hút người dùng · Dành cho người mới trải nghiệm',
-    monthlyPrice: 0,
-    yearlyPrice: 0,
-    badge: 'Miễn phí',
-    icon: 'rocket_launch',
-    features: [
-      '1 lượt phỏng vấn AI miễn phí',
-      'Chỉ sử dụng câu hỏi dễ',
-      'Báo cáo kết quả cơ bản',
-      'Xem danh sách mentor',
-      'Không bao gồm đặt lịch mentor miễn phí',
-    ],
-  },
-  {
-    id: 'PRO',
-    name: 'Gói 2 – Pro',
-    tagline: 'Gói chủ lực · Gói trả trước dành cho sinh viên',
-    monthlyPrice: 99000,
-    yearlyPrice: 99000,
-    badge: 'Gói chủ lực',
-    icon: 'psychology',
-    highlight: true,
-    features: [
-      '10 lượt phỏng vấn AI',
-      'Câu hỏi dễ, trung bình và khó',
-      'Báo cáo phân tích chi tiết',
-      'Lưu lịch sử phỏng vấn',
-      'Gợi ý cải thiện câu trả lời',
-      'Hạn sử dụng 30 ngày',
-    ],
-  },
-  {
-    id: 'PREMIUM',
-    name: 'Gói 3 – Premium',
-    tagline: 'Cao cấp · Dành cho người chuẩn bị ứng tuyển',
-    monthlyPrice: 299000,
-    yearlyPrice: 299000,
-    badge: 'Cao cấp',
-    icon: 'workspace_premium',
-    features: [
-      '30 lượt phỏng vấn AI',
-      'Toàn bộ cấp độ câu hỏi',
-      'Báo cáo phân tích chuyên sâu',
-      'Lưu lịch sử và theo dõi tiến độ',
-      'Ưu tiên mở khóa bộ câu hỏi chuyên ngành',
-      'Ưu đãi đặt lịch mentor tối đa 5%',
-      'Hạn sử dụng 60 ngày',
-    ],
-  },
-];
-
-const planKey = (userId?: number) => `ai-interview:plan:${userId ?? 'guest'}`;
+const PACKAGE_ICONS = ['rocket_launch', 'psychology', 'workspace_premium'];
 
 const PackagesPage: React.FC = () => {
   const { user } = useAuth();
-  const isCandidate = user?.role === 'ROLE_USER';
 
   const [packages, setPackages] = useState<ServicePackage[]>([]);
+  const [currentPackage, setCurrentPackage] = useState<ServicePackage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [busyPackage, setBusyPackage] = useState<number | null>(null);
-  const [currentPlan, setCurrentPlan] = useState<PlanId>('FREE');
-  const [selectedPlan, setSelectedPlan] = useState<UpgradePlan | null>(null);
+  const [selectedPlan, setSelectedPlan] = useState<ServicePackage | null>(null);
   const [requestBusy, setRequestBusy] = useState(false);
 
   useEffect(() => {
-    const backendPlan = user?.interviewPlan;
-    if (backendPlan === 'ADVANCED') setCurrentPlan('PREMIUM');
-    else if (backendPlan === 'NORMAL' || backendPlan === 'PRO') setCurrentPlan('PRO');
-    else setCurrentPlan('FREE');
-  }, [user?.interviewPlan]);
-
-  useEffect(() => {
-    if (isCandidate) {
-      setLoading(false);
-      return;
-    }
-    let cancelled = false;
-    setLoading(true);
-    setError('');
-    OrderService.getPackages()
-      .then((res) => {
-        if (!cancelled) setPackages(res.data?.data ?? []);
-      })
-      .catch((e: any) => {
-        if (!cancelled) setError(e?.response?.data?.message || 'Không tải được danh sách gói dịch vụ.');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      try {
+        const [packagesRes, currentRes] = await Promise.all([
+          OrderService.getPackages(),
+          OrderService.getCurrentPackage(),
+        ]);
+        if (!active) return;
+        setPackages(packagesRes.data?.data ?? []);
+        setCurrentPackage(currentRes.data?.data ?? null);
+      } catch (e: any) {
+        if (!active) return;
+        setError(e?.response?.data?.message || e?.message || 'Không tải được danh sách gói dịch vụ.');
+      } finally {
+        if (active) setLoading(false);
+      }
     };
-  }, [isCandidate]);
+    void load();
+    return () => { active = false; };
+  }, []);
 
-  const activePackages = useMemo(
-    () => packages.filter((pkg) => pkg.active),
+  const highlightId = useMemo(
+    () => packages.find((pkg) => pkg.price > 0)?.id ?? null,
     [packages],
   );
 
@@ -138,249 +58,23 @@ const PackagesPage: React.FC = () => {
     window.location.assign(checkoutUrl);
   };
 
-  const buyPackage = async (pkg: ServicePackage) => {
-    setBusyPackage(pkg.id);
-    setError('');
-    setNotice('');
-    try {
-      const created = await OrderService.createOrder({ packageId: pkg.id, paymentMethod: 'PAYOS' });
-      const order = created.data?.data;
-      if (!order) throw new Error('Không tạo được đơn hàng.');
-      await redirectToPayos({ purpose: 'ORDER', orderId: order.id });
-    } catch (e: any) {
-      setError(e?.response?.data?.message || e?.message || 'Không thể tạo giao dịch thanh toán. Vui lòng thử lại.');
-      setBusyPackage(null);
-    }
-  };
-
   const confirmUpgrade = async () => {
-    if (!selectedPlan || selectedPlan.id === 'FREE') return;
+    if (!selectedPlan || selectedPlan.price <= 0) return;
     setRequestBusy(true);
     setError('');
-    setNotice('');
     try {
-      const backendPlan = selectedPlan.id === 'PRO' ? 'NORMAL' : 'ADVANCED';
-      await redirectToPayos({
-        purpose: 'PLAN',
-        plan: backendPlan,
-        billingCycle: 'MONTHLY',
+      const orderRes = await OrderService.createOrder({
+        packageId: selectedPlan.id,
+        paymentMethod: 'PAYOS',
       });
+      const orderId = orderRes.data?.data?.id;
+      if (!orderId) throw new Error('Không tạo được đơn hàng cho gói này.');
+      await redirectToPayos({ purpose: 'ORDER', orderId });
     } catch (e: any) {
       setError(e?.response?.data?.message || e?.message || 'Không thể tạo giao dịch thanh toán. Vui lòng thử lại.');
       setRequestBusy(false);
     }
   };
-
-  const renderUpgradePlans = () => (
-    <>
-      <div className="flex flex-col items-center gap-3">
-        <p className="m-0 text-xs text-slate-500">
-          Gói hiện tại: <strong className="text-slate-900">{UPGRADE_PLANS.find((p) => p.id === currentPlan)?.name ?? 'Gói 1 – Free'}</strong>
-        </p>
-      </div>
-
-      <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-3">
-        {UPGRADE_PLANS.map((plan) => {
-          const isCurrent = plan.id === currentPlan;
-          const price = plan.monthlyPrice;
-          return (
-            <div
-              key={plan.id}
-              className={`relative flex flex-col rounded-2xl border bg-white p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md ${
-                plan.highlight ? 'border-indigo-300 ring-2 ring-indigo-100' : 'border-slate-200'
-              }`}
-            >
-              {plan.highlight && (
-                <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-1 text-[11px] font-bold uppercase tracking-wide text-white shadow-md">
-                  {plan.badge}
-                </span>
-              )}
-              <div className="flex items-start justify-between gap-2">
-                <div>
-                  <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${
-                    plan.id === 'FREE'
-                      ? 'bg-slate-100 text-slate-700'
-                      : plan.id === 'PRO'
-                        ? 'bg-indigo-50 text-indigo-700'
-                        : 'bg-teal-50 text-teal-700'
-                  }`}>
-                    {plan.badge}
-                  </span>
-                  <h3 className="m-0 mt-3 text-xl font-bold text-slate-900">{plan.name}</h3>
-                  <p className="m-0 mt-1 text-sm leading-relaxed text-slate-500">{plan.tagline}</p>
-                </div>
-                <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${
-                  plan.id === 'FREE'
-                    ? 'bg-slate-100 text-slate-500'
-                    : plan.id === 'PRO'
-                      ? 'bg-indigo-50 text-indigo-600'
-                      : 'bg-teal-50 text-teal-600'
-                }`}>
-                  <span className="material-symbols-outlined text-[24px]">{plan.icon}</span>
-                </span>
-              </div>
-
-              <div className="mt-5 border-y border-slate-100 py-4">
-                <div className="flex items-baseline gap-1">
-                  <span className={`text-3xl font-extrabold tracking-tight ${plan.highlight ? 'text-indigo-600' : 'text-slate-900'}`}>
-                    {price === 0 ? '0' : price.toLocaleString('vi-VN')}
-                  </span>
-                  <span className="text-sm font-semibold text-slate-900">VND</span>
-                  <span className="text-xs text-slate-400">/ tháng</span>
-                </div>
-                <p className="m-0 mt-1 text-xs text-slate-500">
-                  {plan.monthlyPrice === 0
-                    ? 'Không cần thanh toán'
-                    : 'Thanh toán một lần qua payOS, sử dụng theo hạn mức'}
-                </p>
-              </div>
-
-              <ul className="mt-4 flex flex-1 flex-col gap-2.5 text-sm text-slate-600">
-                {plan.features.map((feature) => (
-                  <li key={feature} className="flex items-start gap-2">
-                    <span className={`material-symbols-outlined mt-0.5 text-[17px] ${plan.highlight ? 'text-indigo-500' : 'text-teal-600'}`}>check_circle</span>
-                    <span>{feature}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <div className="mt-5">
-                {isCurrent ? (
-                  <button type="button" disabled className={`${BTN_SECONDARY} w-full opacity-70`}>
-                    <span className="material-symbols-outlined text-[18px]">verified</span>
-                    Gói hiện tại
-                  </button>
-                ) : plan.id === 'FREE' ? (
-                  <button type="button" disabled className={`${BTN_SECONDARY} w-full opacity-70`}>
-                    Gói mặc định
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedPlan(plan);
-                      setError('');
-                      setNotice('');
-                    }}
-                    className={`${BTN_PRIMARY} w-full`}
-                  >
-                    <span className="material-symbols-outlined text-[18px]">star</span>
-                    Nâng cấp ngay
-                  </button>
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
-
-      <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 px-5 py-4 text-sm text-indigo-900">
-        <div className="flex items-start gap-2">
-          <span className="material-symbols-outlined text-[20px] text-indigo-600">info</span>
-          <p className="m-0 leading-relaxed">
-            Gói nâng cấp áp dụng cho tài khoản ứng viên. Sau khi payOS xác nhận thanh toán, gói sẽ được kích hoạt ngay và bạn có thể sử dụng đầy đủ quyền lợi.
-          </p>
-        </div>
-      </div>
-    </>
-  );
-
-  const renderServicePackages = () => (
-    <>
-      <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <h2 className="m-0 text-xl font-bold text-slate-900">Gói dịch vụ tuyển dụng</h2>
-          <p className="m-0 mt-1 text-sm text-slate-500">
-            Chọn gói phù hợp với quy mô tuyển dụng. Thanh toán trực tiếp qua payOS.
-          </p>
-        </div>
-        <Link to="/my-orders" className={BTN_SECONDARY}>
-          <span className="material-symbols-outlined text-[18px]">receipt_long</span>
-          Đơn hàng của tôi
-        </Link>
-      </div>
-
-      <div className="grid grid-cols-1 items-stretch gap-5 md:grid-cols-2 xl:grid-cols-3">
-        {activePackages.map((pkg) => (
-          <div key={pkg.id} className="flex flex-col rounded-2xl border border-slate-200 bg-white p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <span className="inline-flex items-center rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
-                  Đang bán
-                </span>
-                <h3 className="m-0 mt-3 text-xl font-bold text-slate-900">{pkg.name}</h3>
-                <p className="m-0 mt-1 min-h-[40px] text-sm leading-relaxed text-slate-500">
-                  {pkg.description || `Gói sử dụng trong ${pkg.durationDays} ngày.`}
-                </p>
-              </div>
-              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600">
-                <span className="material-symbols-outlined text-[24px]">inventory_2</span>
-              </span>
-            </div>
-
-            <div className="mt-5 border-y border-slate-100 py-4">
-              <div className="flex items-baseline gap-1">
-                <span className="text-3xl font-extrabold tracking-tight text-indigo-600">{pkg.price.toLocaleString('vi-VN')}</span>
-                <span className="text-sm font-semibold text-slate-900">VND</span>
-                <span className="text-xs text-slate-400">/ {pkg.durationDays} ngày</span>
-              </div>
-              <p className="m-0 mt-1 text-xs text-slate-500">Đăng tối đa {pkg.jobPostLimit} tin tuyển dụng</p>
-            </div>
-
-            <ul className="mt-4 flex flex-1 flex-col gap-2.5 text-sm text-slate-600">
-              {(pkg.features ?? []).map((feature) => (
-                <li key={feature} className="flex items-start gap-2">
-                  <span className="material-symbols-outlined mt-0.5 text-[17px] text-teal-600">check_circle</span>
-                  <span>{feature}</span>
-                </li>
-              ))}
-            </ul>
-
-            <button
-              type="button"
-              onClick={() => buyPackage(pkg)}
-              disabled={busyPackage === pkg.id}
-              className={`${BTN_PRIMARY} mt-5 w-full`}
-            >
-              <span className="material-symbols-outlined text-[18px]">shopping_cart</span>
-              {busyPackage === pkg.id ? 'Đang mở payOS...' : 'Mua gói'}
-            </button>
-          </div>
-        ))}
-      </div>
-
-      {!loading && activePackages.length === 0 && (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center">
-          <span className="material-symbols-outlined text-[32px] text-slate-400">inventory_2</span>
-          <p className="m-0 mt-2 text-sm font-semibold text-slate-700">Chưa có gói dịch vụ nào đang bán</p>
-          <p className="m-0 mt-1 text-xs text-slate-500">Vui lòng quay lại sau hoặc liên hệ bộ phận hỗ trợ.</p>
-        </div>
-      )}
-      {loading && (
-        <div className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center text-sm text-slate-500">
-          Đang tải gói dịch vụ...
-        </div>
-      )}
-
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        {[
-          { icon: 'credit_card', title: 'Thanh toán qua payOS', desc: 'Thanh toán trực tiếp cho từng gói, không cần nạp ví.' },
-          { icon: 'receipt_long', title: 'Hoá đơn minh bạch', desc: 'Theo dõi đơn hàng trong mục Đơn hàng.' },
-          { icon: 'support_agent', title: 'Hỗ trợ 24/7', desc: 'Liên hệ khi cần thay đổi hoặc gia hạn gói.' },
-        ].map((item) => (
-          <div key={item.title} className={`${CARD} flex items-start gap-3 p-4`}>
-            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-              <span className="material-symbols-outlined text-[20px]">{item.icon}</span>
-            </span>
-            <div>
-              <p className="m-0 text-sm font-semibold text-slate-900">{item.title}</p>
-              <p className="m-0 mt-0.5 text-xs leading-relaxed text-slate-500">{item.desc}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-    </>
-  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -392,17 +86,13 @@ const PackagesPage: React.FC = () => {
           <div className="max-w-2xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-xs font-semibold backdrop-blur">
               <span className="material-symbols-outlined text-[15px]">workspace_premium</span>
-              {isCandidate ? 'Nâng cấp tài khoản' : 'Gói dịch vụ tuyển dụng'}
+              Gói dịch vụ ứng viên
             </span>
             <h1 className="mt-3 text-2xl font-bold tracking-tight sm:text-3xl">
-              {isCandidate
-                ? 'Đầu tư cho sự nghiệp với gói luyện phỏng vấn phù hợp'
-                : 'Chọn gói dịch vụ phù hợp với doanh nghiệp của bạn'}
+              Đầu tư cho sự nghiệp với gói luyện phỏng vấn phù hợp
             </h1>
             <p className="mt-2 max-w-xl text-sm leading-relaxed text-indigo-100">
-              {isCandidate
-                ? 'Mở khoá thêm lượt luyện AI, báo cáo chuyên sâu và đồng hành cùng mentor giàu kinh nghiệm.'
-                : 'Đăng tin không giới hạn, tiếp cận ứng viên chất lượng và quản lý toàn bộ quy trình tuyển dụng.'}
+              Mở khoá thêm lượt luyện AI, báo cáo chuyên sâu và đồng hành cùng mentor giàu kinh nghiệm.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-3">
@@ -411,22 +101,16 @@ const PackagesPage: React.FC = () => {
               <p className="m-0 text-lg font-bold">payOS · trực tiếp</p>
             </div>
             <Link
-              to={isCandidate ? '/payments' : '/my-orders'}
+              to="/payments"
               className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-indigo-700 no-underline shadow-sm transition-transform hover:-translate-y-0.5"
             >
-              <span className="material-symbols-outlined text-[18px]">{isCandidate ? 'receipt_long' : 'receipt_long'}</span>
-              {isCandidate ? 'Trung tâm thanh toán' : 'Đơn hàng của tôi'}
+              <span className="material-symbols-outlined text-[18px]">receipt_long</span>
+              Trung tâm thanh toán
             </Link>
           </div>
         </div>
       </section>
 
-      {notice && (
-        <div className="flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          <span className="material-symbols-outlined text-[20px]">check_circle</span>
-          <span>{notice}</span>
-        </div>
-      )}
       {error && (
         <div className="flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
           <span className="material-symbols-outlined text-[20px]">error</span>
@@ -434,7 +118,130 @@ const PackagesPage: React.FC = () => {
         </div>
       )}
 
-      {isCandidate ? renderUpgradePlans() : renderServicePackages()}
+      <div className="flex flex-col items-center gap-3">
+        <p className="m-0 text-xs text-slate-500">
+          Gói hiện tại: <strong className="text-slate-900">{currentPackage?.name ?? 'Chưa có gói'}</strong>
+        </p>
+        {currentPackage?.expiresAt && (
+          <p className="m-0 text-xs text-slate-500">
+            Hết hạn: {new Date(currentPackage.expiresAt).toLocaleDateString('vi-VN')}
+          </p>
+        )}
+      </div>
+
+      {loading ? (
+        <div className="flex items-center justify-center gap-3 rounded-2xl border border-slate-200 bg-white p-10 text-sm text-slate-500 shadow-sm">
+          <span className="material-symbols-outlined animate-spin text-[22px] text-indigo-500">progress_activity</span>
+          Đang tải gói dịch vụ...
+        </div>
+      ) : packages.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-500 shadow-sm">
+          Chưa có gói dịch vụ nào đang mở bán.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-3">
+          {packages.map((plan, index) => {
+            const isCurrent = plan.id === currentPackage?.id;
+            const isHighlight = plan.id === highlightId;
+            const isFree = plan.price <= 0;
+            const badge = isFree ? 'Miễn phí' : `Gói ${index + 1}`;
+            const badgeTone = isFree
+              ? 'bg-slate-100 text-slate-700'
+              : isHighlight
+                ? 'bg-indigo-50 text-indigo-700'
+                : 'bg-teal-50 text-teal-700';
+            const iconTone = isFree
+              ? 'bg-slate-100 text-slate-500'
+              : isHighlight
+                ? 'bg-indigo-50 text-indigo-600'
+                : 'bg-teal-50 text-teal-600';
+            return (
+              <div
+                key={plan.id}
+                className={`relative flex flex-col rounded-2xl border bg-white p-6 shadow-sm transition-all hover:-translate-y-0.5 hover:shadow-md ${
+                  isHighlight ? 'border-indigo-300 ring-2 ring-indigo-100' : 'border-slate-200'
+                }`}
+              >
+                {isHighlight && (
+                  <span className="absolute -top-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full bg-gradient-to-r from-indigo-600 to-violet-600 px-4 py-1 text-[11px] font-bold uppercase tracking-wide text-white shadow-md">
+                    {badge}
+                  </span>
+                )}
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-bold ${badgeTone}`}>
+                      {badge}
+                    </span>
+                    <h3 className="m-0 mt-3 text-xl font-bold text-slate-900">{plan.name}</h3>
+                    <p className="m-0 mt-1 text-sm leading-relaxed text-slate-500">{plan.description || 'Gói dịch vụ ứng viên'}</p>
+                  </div>
+                  <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl ${iconTone}`}>
+                    <span className="material-symbols-outlined text-[24px]">{PACKAGE_ICONS[index % PACKAGE_ICONS.length]}</span>
+                  </span>
+                </div>
+
+                <div className="mt-5 border-y border-slate-100 py-4">
+                  <div className="flex items-baseline gap-1">
+                    <span className={`text-3xl font-extrabold tracking-tight ${isHighlight ? 'text-indigo-600' : 'text-slate-900'}`}>
+                      {isFree ? '0' : plan.price.toLocaleString('vi-VN')}
+                    </span>
+                    <span className="text-sm font-semibold text-slate-900">VND</span>
+                    <span className="text-xs text-slate-400">/ {plan.durationDays} ngày</span>
+                  </div>
+                  <p className="m-0 mt-1 text-xs text-slate-500">
+                    {isFree
+                      ? 'Không cần thanh toán'
+                      : 'Thanh toán một lần qua payOS, sử dụng theo hạn mức'}
+                  </p>
+                </div>
+
+                <ul className="mt-4 flex flex-1 flex-col gap-2.5 text-sm text-slate-600">
+                  {plan.features.map((feature) => (
+                    <li key={feature} className="flex items-start gap-2">
+                      <span className={`material-symbols-outlined mt-0.5 text-[17px] ${isHighlight ? 'text-indigo-500' : 'text-teal-600'}`}>check_circle</span>
+                      <span>{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="mt-5">
+                  {isCurrent ? (
+                    <button type="button" disabled className={`${BTN_SECONDARY} w-full opacity-70`}>
+                      <span className="material-symbols-outlined text-[18px]">verified</span>
+                      Gói hiện tại
+                    </button>
+                  ) : isFree ? (
+                    <button type="button" disabled className={`${BTN_SECONDARY} w-full opacity-70`}>
+                      Gói mặc định
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedPlan(plan);
+                        setError('');
+                      }}
+                      className={`${BTN_PRIMARY} w-full`}
+                    >
+                      <span className="material-symbols-outlined text-[18px]">star</span>
+                      Nâng cấp ngay
+                    </button>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 px-5 py-4 text-sm text-indigo-900">
+        <div className="flex items-start gap-2">
+          <span className="material-symbols-outlined text-[20px] text-indigo-600">info</span>
+          <p className="m-0 leading-relaxed">
+            Gói nâng cấp áp dụng cho tài khoản ứng viên. Sau khi payOS xác nhận thanh toán, gói sẽ được kích hoạt ngay và bạn có thể sử dụng đầy đủ quyền lợi.
+          </p>
+        </div>
+      </div>
 
       {/* Footer links */}
       <section className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white px-5 py-4 shadow-sm">
@@ -447,12 +254,6 @@ const PackagesPage: React.FC = () => {
             <span className="material-symbols-outlined text-[18px]">payments</span>
             Trung tâm thanh toán
           </Link>
-          {!isCandidate && (
-            <Link to="/my-orders" className={BTN_SECONDARY}>
-              <span className="material-symbols-outlined text-[18px]">receipt_long</span>
-              Đơn hàng của tôi
-            </Link>
-          )}
         </div>
       </section>
 
@@ -470,7 +271,7 @@ const PackagesPage: React.FC = () => {
               <div>
                 <p className="m-0 text-xs font-semibold uppercase tracking-wide text-indigo-600">Xác nhận nâng cấp</p>
                 <h3 className="m-0 mt-1 text-xl font-bold text-slate-900">{selectedPlan.name}</h3>
-                <p className="m-0 mt-1 text-sm text-slate-500">{selectedPlan.tagline}</p>
+                <p className="m-0 mt-1 text-sm text-slate-500">{selectedPlan.description || 'Gói dịch vụ ứng viên'}</p>
               </div>
               <button
                 type="button"
@@ -486,8 +287,12 @@ const PackagesPage: React.FC = () => {
               <div className="flex items-center justify-between text-sm">
                 <span className="text-slate-600">Số tiền thanh toán</span>
                 <span className="text-lg font-bold text-indigo-600">
-                  {formatVnd(selectedPlan.monthlyPrice)}
+                  {formatVnd(selectedPlan.price)}
                 </span>
+              </div>
+              <div className="mt-2 flex items-center justify-between text-sm">
+                <span className="text-slate-600">Thời hạn sử dụng</span>
+                <span className="font-medium text-slate-900">{selectedPlan.durationDays} ngày</span>
               </div>
               <div className="mt-2 flex items-center justify-between text-sm">
                 <span className="text-slate-600">Email liên hệ</span>

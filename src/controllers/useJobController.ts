@@ -38,10 +38,11 @@ export const useJobController = () => {
     }
   }, []);
 
-  const applyJob = useCallback(async (jobId: number, coverLetter?: string) => {
+  const applyJob = useCallback(async (jobId: number, coverLetter?: string, cvFile?: File) => {
     clearMessages();
     try {
-      await ProgramService.applyJob(jobId, coverLetter);
+      if (cvFile) await ProgramService.applyJobWithCv(jobId, cvFile, coverLetter);
+      else await ProgramService.applyJob(jobId, coverLetter);
       setSuccessMsg('Đã gửi đơn ứng tuyển');
       return true;
     } catch (e: any) {

@@ -10,6 +10,9 @@ const OrderService = {
   getPackages: () =>
     httpService.get<ApiResponse<ServicePackage[]>>(PACKAGES),
 
+  getCurrentPackage: () =>
+    httpService.get<ApiResponse<ServicePackage | null>>(`${PACKAGES}/current`),
+
   getAllPackages: () =>
     httpService.get<ApiResponse<ServicePackage[]>>(`${PACKAGES}/all`),
 

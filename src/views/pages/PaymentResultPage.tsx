@@ -68,8 +68,6 @@ const PURPOSE_LABELS: Record<string, string> = {
   TOPUP: 'Nạp ví (giao dịch cũ)',
 };
 
-const planStorageKey = (userId?: number) => `ai-interview:plan:${userId ?? 'guest'}`;
-
 const PaymentResultPage: React.FC = () => {
   const { user } = useAuth();
   const [searchParams] = useSearchParams();

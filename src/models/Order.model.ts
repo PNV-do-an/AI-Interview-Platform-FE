@@ -6,10 +6,11 @@ export interface ServicePackage {
   description?: string;
   price: number;
   durationDays: number;
-  jobPostLimit: number;
   features: string[];
   active: boolean;
   createdAt: string;
+  /** Ngày hết hạn của gói hiện tại của ứng viên; null nếu không áp dụng. */
+  expiresAt?: string | null;
 }
 
 export interface Order {
@@ -34,7 +35,6 @@ export interface ServicePackageRequest {
   description?: string;
   price: number;
   durationDays: number;
-  jobPostLimit: number;
   features: string[];
 }
 

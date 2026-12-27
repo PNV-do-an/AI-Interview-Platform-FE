@@ -1,13 +1,10 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
 import { useOrderController } from '../../controllers/useOrderController';
 import PaymentService from '../../services/payment.service';
 import { formatVnd, ORDER_STATUS_LABELS, PAYMENT_METHOD_LABELS } from '../../models/Order.model';
 import ConfirmDialog from '../components/ConfirmDialog';
 
 const CARD = 'rounded-2xl border border-slate-200 bg-white shadow-sm';
-const BTN_PRIMARY =
-  'inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white no-underline shadow-sm transition-all hover:bg-indigo-700 hover:shadow-md disabled:cursor-not-allowed disabled:opacity-60';
 
 const statusTone: Record<string, string> = {
   PENDING: 'bg-amber-50 text-amber-700 border-amber-200',
@@ -77,13 +74,6 @@ const MyOrdersPage: React.FC = () => {
               <p className="m-0 text-[10px] font-medium uppercase tracking-wide text-slate-300">Đã thanh toán</p>
               <p className="m-0 text-lg font-bold">{formatVnd(paidTotal)}</p>
             </div>
-            <Link
-              to="/packages"
-              className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-slate-900 no-underline shadow-sm transition-transform hover:-translate-y-0.5"
-            >
-              <span className="material-symbols-outlined text-[18px]">add_shopping_cart</span>
-              Mua thêm gói
-            </Link>
           </div>
         </div>
       </section>
@@ -136,11 +126,6 @@ const MyOrdersPage: React.FC = () => {
         <div className={`${CARD} flex flex-col items-center justify-center gap-3 px-6 py-12 text-center`}>
           <span className="material-symbols-outlined text-[36px] text-slate-300">receipt_long</span>
           <p className="m-0 text-sm font-semibold text-slate-700">Chưa có đơn hàng nào</p>
-          <p className="m-0 text-xs text-slate-500">Xem gói dịch vụ để chọn gói phù hợp và bắt đầu thanh toán.</p>
-          <Link to="/packages" className={`${BTN_PRIMARY} mt-2`}>
-            <span className="material-symbols-outlined text-[18px]">workspace_premium</span>
-            Xem gói dịch vụ
-          </Link>
         </div>
       )}
 
@@ -198,13 +183,6 @@ const MyOrdersPage: React.FC = () => {
           </div>
         </section>
       )}
-
-      <div className="flex items-center gap-2">
-        <Link to="/packages" className="inline-flex items-center gap-1.5 text-sm font-semibold text-indigo-600 no-underline hover:underline">
-          <span className="material-symbols-outlined text-[18px]">arrow_back</span>
-          Xem gói dịch vụ
-        </Link>
-      </div>
 
       <ConfirmDialog
         open={cancelId !== null}

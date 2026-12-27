@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import InterviewService from '../services/interview.service';
+import OrderService from '../services/order.service';
 import { GeminiLiveClient } from '../services/geminiLive.service';
 import { LiveAudioSession } from '../utils/liveAudio';
 import { InterviewSession } from '../models/Interview.model';
@@ -10,7 +11,7 @@ import { InterviewSession } from '../models/Interview.model';
  * - thu micro (PCM16 16kHz) / phát audio trả lời (PCM16 24kHz),
  * - dựng transcript realtime và relay từng lượt hỏi-đáp về BE,
  * - tự nối lại bằng sessionResumption khi mạng chập chờn,
- * - tự kết thúc khi đã chốt đủ số câu cấu hình,
+ * - tính thời lượng theo phút; tự kết thúc khi hết số phút của gói,
  * - kết thúc thì gọi finish để BE sinh báo cáo.
  */
 
@@ -31,7 +32,7 @@ export const useGeminiLiveInterview = (session: InterviewSession) => {
   const [notice, setNotice] = useState('');
   const [lines, setLines] = useState<LiveTranscriptLine[]>([]);
   const [elapsed, setElapsed] = useState(0);
-  const [maxMinutes, setMaxMinutes] = useState(15);
+  const [maxMinutes, setMaxMinutes] = useState<number | null>(null);
   const [muted, setMuted] = useState(false);
   const [aiSpeaking, setAiSpeaking] = useState(false);
   const [savedTurns, setSavedTurns] = useState(session.currentQuestionIndex || 0);
@@ -53,9 +54,44 @@ export const useGeminiLiveInterview = (session: InterviewSession) => {
   const unmountedRef = useRef(false);
   const resumptionHandleRef = useRef('');
   const reconnectAttemptsRef = useRef(0);
-  const autoEndingRef = useRef(false);
+  const timeWarningSentRef = useRef(false);
   const openClientRef = useRef<((handle?: string) => Promise<void>) | null>(null);
-  const endCallRef = useRef<(() => Promise<boolean>) | null>(null);
+
+  // Hiển thị giới hạn từ gói hiện tại trước khi cấp token; không đoán mặc định 15 phút.
+  useEffect(() => {
+    let active = true;
+    const loadMinutes = async () => {
+      try {
+        const response = await OrderService.getCurrentPackage();
+        const feature = response.data.data?.features.find((item) =>
+          /^(\d+)\s*phút(?:\s+phỏng vấn)?\s+AI\s*Live$/i.test(item.trim()));
+        const minutes = feature?.trim().match(/^(\d+)\s*phút/i);
+        const value = minutes ? Number(minutes[1]) : null;
+        if (active && statusRef.current === 'idle' && value && value > 0) {
+          setMaxMinutes(value);
+          return;
+        }
+      } catch {
+        // Phiên cũ hoặc API gói không khả dụng: thử cấu hình phỏng vấn.
+      }
+      if (!active || statusRef.current !== 'idle') return;
+      try {
+        const response = await InterviewService.getConfig();
+        const value = response.data.data?.liveMaxMinutes;
+        if (active && statusRef.current === 'idle' && value && value > 0) {
+          setMaxMinutes(value);
+          return;
+        }
+      } catch {
+        // Không hiển thị thời lượng không xác thực khi không đọc được cấu hình.
+      }
+      if (active && statusRef.current === 'idle' && session.liveMaxMinutes && session.liveMaxMinutes > 0) {
+        setMaxMinutes(session.liveMaxMinutes);
+      }
+    };
+    void loadMinutes();
+    return () => { active = false; };
+  }, [session.id, session.liveMaxMinutes]);
 
   const updateStatus = useCallback((next: LiveCallStatus) => {
     statusRef.current = next;
@@ -117,15 +153,7 @@ export const useGeminiLiveInterview = (session: InterviewSession) => {
     aiLineIdRef.current = null;
     userLineIdRef.current = null;
     turnStartedAtRef.current = Date.now();
-
-    // Đủ số câu: nhờ AI nói lời kết, lượt kế tiếp (turnComplete) sẽ đóng phiên.
-    if (!autoEndingRef.current && turnIndexRef.current >= session.questionCount) {
-      autoEndingRef.current = true;
-      setNotice('Đã đủ số câu phỏng vấn — AI đang kết thúc buổi nói chuyện…');
-      clientRef.current?.sendText(
-        'Bạn đã hỏi đủ số câu. Hãy cảm ơn ứng viên và kết thúc buổi phỏng vấn thật ngắn gọn, không hỏi thêm câu mới.');
-    }
-  }, [persistTurn, session.questionCount]);
+  }, [persistTurn]);
 
   const endCall = useCallback(async (): Promise<boolean> => {
     if (finishedRef.current) {
@@ -158,7 +186,6 @@ export const useGeminiLiveInterview = (session: InterviewSession) => {
       return false;
     }
   }, [flushTurn, session.id, updateStatus]);
-  endCallRef.current = endCall;
 
   const ensureAudio = useCallback(async (): Promise<LiveAudioSession> => {
     if (audioRef.current) {
@@ -195,7 +222,7 @@ export const useGeminiLiveInterview = (session: InterviewSession) => {
           turnStartedAtRef.current = Date.now();
           clientRef.current?.sendText(handle
             ? 'Kết nối lại sau sự cố mạng. Hãy tiếp tục buổi phỏng vấn từ chỗ đang dở, ngắn gọn.'
-            : 'Bắt đầu buổi phỏng vấn: chào ứng viên bằng tiếng Việt và hỏi câu đầu tiên.');
+            : 'Bắt đầu buổi phỏng vấn thật sự: chào ứng viên bằng tiếng Việt, giới thiệu ngắn gọn rồi hỏi câu đầu tiên.');
         },
         onAudioChunk: (pcm) => {
           setAiSpeaking(true);
@@ -214,10 +241,6 @@ export const useGeminiLiveInterview = (session: InterviewSession) => {
           // Có lượt hoàn chỉnh = kết nối đang khoẻ; cho phép 2 lần nối lại tiếp theo nếu cần.
           reconnectAttemptsRef.current = 0;
           flushTurn();
-          if (autoEndingRef.current) {
-            autoEndingRef.current = false;
-            window.setTimeout(() => { void endCallRef.current?.(); }, 800);
-          }
         },
         onInterrupted: () => {
           audio.interrupt();
@@ -271,7 +294,7 @@ export const useGeminiLiveInterview = (session: InterviewSession) => {
     startedAtRef.current = null;
     finishedRef.current = false;
     reconnectAttemptsRef.current = 0;
-    autoEndingRef.current = false;
+    timeWarningSentRef.current = false;
     await audioRef.current?.stop();
     audioRef.current = null;
     // Thử lại sau lỗi có thể nối tiếp ngữ cảnh cũ nếu handle còn hiệu lực.
@@ -290,7 +313,7 @@ export const useGeminiLiveInterview = (session: InterviewSession) => {
 
   // Đồng hồ buổi gọi + tự kết thúc khi chạm trần thời lượng.
   useEffect(() => {
-    if (status !== 'live') {
+    if (status !== 'live' || maxMinutes == null) {
       return;
     }
     const timer = window.setInterval(() => {
@@ -299,6 +322,13 @@ export const useGeminiLiveInterview = (session: InterviewSession) => {
       }
       const sec = Math.floor((Date.now() - startedAtRef.current) / 1000);
       setElapsed(sec);
+      const remaining = maxMinutes * 60 - sec;
+      if (!timeWarningSentRef.current && remaining <= 60 && remaining > 0) {
+        timeWarningSentRef.current = true;
+        setNotice('Còn khoảng 1 phút — AI đang hỏi câu cuối và chuẩn bị kết thúc.');
+        clientRef.current?.sendText(
+          'Còn khoảng 1 phút. Hãy hỏi câu cuối, cảm ơn ứng viên và chuẩn bị kết thúc buổi phỏng vấn.');
+      }
       if (sec >= maxMinutes * 60) {
         void endCall();
       }

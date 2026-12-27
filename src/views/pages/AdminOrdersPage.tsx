@@ -73,7 +73,7 @@ const AdminOrdersPage: React.FC = () => {
       <AdminPageHeader
         crumbs={[{ label: 'Quản trị', to: '/admin/dashboard' }, { label: 'Đơn hàng' }]}
         title="Quản lý đơn hàng"
-        subtitle="Theo dõi toàn bộ đơn mua gói dịch vụ của nhà tuyển dụng."
+        subtitle="Theo dõi toàn bộ đơn mua gói dịch vụ của ứng viên."
         actions={(
           <button type="button" onClick={() => void load()} className={adminButton('ghost')}>
             <span className="material-symbols-outlined text-[18px]">refresh</span>

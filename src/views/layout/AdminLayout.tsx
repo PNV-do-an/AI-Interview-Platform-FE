@@ -66,7 +66,7 @@ const NAV: { title: string; items: AdminNavItem[] }[] = [
     items: [
       { to: '/admin/orders', label: 'Đơn hàng', icon: 'receipt_long', roles: ['ROLE_ADMIN', 'ROLE_STAFF'] },
       { to: '/admin/withdrawals', label: 'Yêu cầu rút tiền', icon: 'account_balance', roles: ['ROLE_STAFF'] },
-      { to: '/admin/packages', label: 'Gói dịch vụ', icon: 'inventory_2', roles: ['ROLE_ADMIN'] },
+      { to: '/admin/packages', label: 'Gói dịch vụ ứng viên', icon: 'inventory_2', roles: ['ROLE_ADMIN'] },
       { to: '/admin/feedback', label: 'Đánh giá & Báo lỗi', icon: 'star', roles: ['ROLE_ADMIN', 'ROLE_STAFF'] },
     ],
   },

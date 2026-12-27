@@ -21,7 +21,7 @@ interface PortalShellProps {
 
 const DEFAULT_FOOTER_GROUPS = [
   { title: 'Dành cho ứng viên', links: [{ label: 'Tìm việc làm', to: '/jobs' }, { label: 'Luyện phỏng vấn AI', to: '/mock-interviews' }, { label: 'Phân tích CV', to: '/cv-analyzer' }] },
-  { title: 'Dành cho tuyển dụng', links: [{ label: 'Đăng tin tuyển dụng', to: '/jobs/new' }, { label: 'Quản lý tin đăng', to: '/my-jobs' }, { label: 'Gói dịch vụ', to: '/packages' }] },
+  { title: 'Dành cho tuyển dụng', links: [{ label: 'Đăng tin tuyển dụng', to: '/jobs/new' }, { label: 'Quản lý tin đăng', to: '/my-jobs' }] },
   { title: 'Hỗ trợ', links: [{ label: 'Trung tâm trợ giúp', to: '/bug-reports' }, { label: 'Thông báo', to: '/notifications' }, { label: 'Tài khoản', to: '/account' }] },
 ];
 

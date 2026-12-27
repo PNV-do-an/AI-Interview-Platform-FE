@@ -6,11 +6,8 @@
  * chuyển kiểu xem thẻ/bảng.
  * TẠM TẮT (24/11/2026): đặt lịch phỏng vấn (`openBooking`/`confirmBooking`) — giữ code, comment lại.
  *
- * Số thật trên màn: totalElements, trạng thái đơn, `score` (điểm sàng lọc),
- * `createdAt`/`updatedAt`, tên công ty + vị trí, `feedback`,
- * tên CV (`profile.cvFileName`).
- * Stepper "Tiến trình xét duyệt" SUY RA từ 6 trạng thái thật của đơn (nộp -> xét -> phỏng vấn -> kết quả),
- * không phải 5 chặng do AI viết.
+ * Số thật trên màn: tổng đơn, trạng thái, điểm sàng lọc, thời gian, phản hồi
+ * và CV đính kèm từng đơn. Timeline chi tiết tải từ API, không dựng dữ liệu demo.
  *
  * Sao đổi so với mockup:
  * - "Mã đơn: #APP-2025-089" -> dùng id thật của đơn; "HR Lead: ...", địa chỉ trụ sở, tech stack,
@@ -18,22 +15,23 @@
  * - Lịch phỏng vấn: ẩn khỏi giao diện; trạng thái đơn và dữ liệu lịch cũ vẫn giữ nguyên.
  * - Dropdown "Vòng tuyển dụng / Thời gian nộp / Sắp xếp": BỎ — BE không nhận bộ lọc/sắp xếp,
  *   tab trạng thái + ô tìm kiếm (client-side, chỉ áp dụng trên trang đang xem) đã đủ.
- * - "+3 đơn trong tháng 10/2025", "92% độ tương thích", "Đạt 88/100", "Tỷ lệ thành công 75%",
- *   "42% tỷ lệ nhận Offer": giữ nguyên chữ thiết kế + dán nhãn "Khối demo".
+ * - Không hiển thị các chỉ số và lời khuyên AI demo khi không có dữ liệu thật.
  */
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useCandidateController } from '../../controllers/useCandidateController';
 // TẠM TẮT (24/11/2026): đặt lịch phỏng vấn
 // import { useSlotController } from '../../controllers/useSlotController';
 import { useAuth } from '../../context/AuthContext';
+import ProgramService, { saveApplicationCv } from '../../services/program.service';
 import {
-  APPLICATION_STATUS_LABELS, Application, ApplicationStatus,
+  APPLICATION_STATUS_LABELS, Application, ApplicationDetail, ApplicationStatus,
 } from '../../models/Program.model';
 import { parseServerTimestamp } from '../../utils/date';
 import ConfirmDialog from '../components/ConfirmDialog';
+import ApplicationProgress from '../components/ApplicationProgress';
 import {
-  DemoTag, EmptyBlock, ErrorBlock, ICON, LoadingBlock, Pill, adminButton, adminInputClass,
+  EmptyBlock, ErrorBlock, ICON, LoadingBlock, Pill, adminButton, adminInputClass,
   adminTableClass, adminTdClass, adminThClass, fmtServer, timeAgo,
 } from '../components/adminKit';
 import {
@@ -49,14 +47,15 @@ interface TabDef {
 // Tab phân đoạn của mockup, ánh xạ lên Application.status thật.
 const TAB_DEFS: TabDef[] = [
   { key: 'all', label: 'Tất cả', statuses: null },
-  { key: 'review', label: 'Chờ xét duyệt', statuses: ['PENDING'] },
-  { key: 'interviewed', label: 'Đã phỏng vấn', statuses: ['INTERVIEWED'] },
+  { key: 'review', label: 'Đang xét hồ sơ', statuses: ['PENDING', 'SHORTLISTED'] },
+  { key: 'interviewed', label: 'Phỏng vấn', statuses: ['SCHEDULED', 'INTERVIEWED'] },
   { key: 'offers', label: 'Đạt yêu cầu & Offer', statuses: ['ACCEPTED'] },
   { key: 'closed', label: 'Đã đóng', statuses: ['REJECTED', 'CANCELLED'] },
 ];
 
 const STATUS_TONE: Record<ApplicationStatus, 'neutral' | 'primary' | 'success' | 'danger' | 'warning' | 'info'> = {
   PENDING: 'info',
+  SHORTLISTED: 'primary',
   SCHEDULED: 'primary',
   INTERVIEWED: 'warning',
   ACCEPTED: 'success',
@@ -66,6 +65,7 @@ const STATUS_TONE: Record<ApplicationStatus, 'neutral' | 'primary' | 'success' |
 
 const STATUS_ICON: Record<ApplicationStatus, string> = {
   PENDING: 'hourglass_empty',
+  SHORTLISTED: 'fact_check',
   SCHEDULED: 'calendar_today',
   INTERVIEWED: 'task_alt',
   ACCEPTED: 'verified',
@@ -73,7 +73,7 @@ const STATUS_ICON: Record<ApplicationStatus, string> = {
   CANCELLED: 'cancel',
 };
 
-const isClosed = (status: ApplicationStatus) => status === 'REJECTED' || status === 'CANCELLED';
+  const isClosed = (status: ApplicationStatus) => status === 'REJECTED' || status === 'CANCELLED';
 /** Tiến trình 4 chặng dẫn xuất từ status + điểm sàng lọc (toàn bộ là số thật). */
 const stepsOf = (app: Application): Step[] => {
   const reachedInterview = app.status === 'INTERVIEWED' || app.status === 'ACCEPTED';
@@ -107,13 +107,18 @@ const stepsOf = (app: Application): Step[] => {
 const MyApplicationsPage: React.FC = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const selectedId = Number(searchParams.get('application')) || null;
+  const [detail, setDetail] = useState<ApplicationDetail | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [detailError, setDetailError] = useState('');
+  const [detailReload, setDetailReload] = useState(0);
   const {
-    applications, profile, loading, error, successMsg,
+    applications, loading, error, successMsg,
     fetchMyApplications, cancelApplication,
     // TẠM TẮT (24/11/2026): bookSlot, clearMessages chỉ dùng cho luồng đặt lịch
     // bookSlot,
     // clearMessages,
-    fetchProfile,
   } = useCandidateController();
   // TẠM TẮT (24/11/2026): đặt lịch phỏng vấn
   // const { availableSlots, fetchAvailableSlots } = useSlotController();
@@ -130,9 +135,36 @@ const MyApplicationsPage: React.FC = () => {
   useEffect(() => {
     if (user?.role === 'ROLE_USER') {
       fetchMyApplications(0);
-      fetchProfile();
     }
-  }, [user]);
+  }, [user?.role, fetchMyApplications]);
+
+  useEffect(() => {
+    if (!selectedId || user?.role !== 'ROLE_USER') {
+      setDetail(null);
+      setDetailError('');
+      return undefined;
+    }
+    let active = true;
+    setDetail(null);
+    setDetailError('');
+    setDetailLoading(true);
+    ProgramService.getApplicationDetail(selectedId)
+      .then((response) => {
+        if (active) setDetail(response.data.data ?? null);
+      })
+      .catch(() => {
+        if (active) setDetailError('Không tải được tiến độ đơn ứng tuyển này.');
+      })
+      .finally(() => {
+        if (active) setDetailLoading(false);
+      });
+    return () => { active = false; };
+  }, [selectedId, user?.role, detailReload]);
+
+  const openProgress = (id: number) => {
+    setSearchParams({ application: String(id) });
+    window.setTimeout(() => document.getElementById('application-progress')?.scrollIntoView?.({ behavior: 'smooth' }), 0);
+  };
 
   // TẠM TẮT (24/11/2026): đặt lịch phỏng vấn
   // const openBooking = async (app: Application) => {
@@ -158,10 +190,14 @@ const MyApplicationsPage: React.FC = () => {
     const id = pendingWithdraw.id;
     setPendingWithdraw(null);
     const ok = await cancelApplication(id);
-    if (ok) fetchMyApplications(page);
+    if (ok) {
+      await fetchMyApplications(content.length === 1 && page > 0 ? page - 1 : page);
+      if (content.length === 1 && page > 0) setPage(page - 1);
+      if (selectedId === id) setDetailReload((value) => value + 1);
+    }
   };
 
-  const content = applications?.content ?? [];
+  const content = useMemo(() => applications?.content ?? [], [applications]);
 
   const tabCounts = useMemo(
     () =>
@@ -187,18 +223,15 @@ const MyApplicationsPage: React.FC = () => {
 
   // Đơn nổi bật: ưu tiên đơn đang mở, rồi đơn đầu trang.
   const spotlight = useMemo(() => {
-    const open = content.find((a) => !isClosed(a.status));
+    const open = content.find((a) => !isClosed(a.status) && a.status !== 'ACCEPTED');
     return open ?? content[0] ?? null;
   }, [content]);
 
   const pageCounts = useMemo(() => {
-    const pending = content.filter((a) => a.status === 'PENDING').length;
+    const pending = content.filter((a) => a.status === 'PENDING' || a.status === 'SHORTLISTED').length;
     const accepted = content.filter((a) => a.status === 'ACCEPTED').length;
-    const scored = content.filter((a) => a.score != null);
-    const avgScore = scored.length
-      ? Math.round(scored.reduce((sum, a) => sum + (a.score ?? 0), 0) / scored.length)
-      : null;
-    return { pending, accepted, avgScore };
+    const interviewing = content.filter((a) => a.status === 'SCHEDULED' || a.status === 'INTERVIEWED').length;
+    return { pending, accepted, interviewing };
   }, [content]);
 
   const lastSync = useMemo(() => {
@@ -229,6 +262,10 @@ const MyApplicationsPage: React.FC = () => {
 
   const renderActions = (app: Application, compact = false) => (
     <div className="flex flex-wrap items-center justify-end gap-space-xs">
+      <button type="button" onClick={() => openProgress(app.id)} className={adminButton('soft', compact ? 'h-9 px-3' : 'h-10')}>
+        <span className={`${ICON} text-[18px]`}>timeline</span>
+        Xem tiến độ
+      </button>
       {/* TẠM TẮT (24/11/2026): đặt lịch phỏng vấn
       {app.status === 'PENDING' && (
         <button
@@ -240,7 +277,7 @@ const MyApplicationsPage: React.FC = () => {
           Đặt lịch phỏng vấn
         </button>
       )} */}
-      {(app.status === 'PENDING' || app.status === 'SCHEDULED') && (
+      {(app.status === 'PENDING' || app.status === 'SHORTLISTED' || app.status === 'SCHEDULED') && (
         <button
           type="button"
           onClick={() => withdraw(app)}
@@ -248,7 +285,10 @@ const MyApplicationsPage: React.FC = () => {
             compact ? 'h-9 px-3' : 'h-10 px-4'
           }`}
         >
-          <span className={`${ICON} text-[18px]`}>user_cancel</span>
+           <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-[18px] w-[18px] shrink-0" stroke="currentColor" strokeWidth="1.8">
+             <circle cx="12" cy="12" r="9" />
+             <path strokeLinecap="round" d="m9 9 6 6m0-6-6 6" />
+           </svg>
           Rút đơn ứng tuyển
         </button>
       )}
@@ -260,7 +300,7 @@ const MyApplicationsPage: React.FC = () => {
       <CandidatePageHeader
         crumbs={[{ label: 'Trang chủ', to: '/dashboard' }, { label: 'Đơn ứng tuyển' }]}
         title="Đơn ứng tuyển của tôi"
-        subtitle="Theo dõi tiến độ tuyển dụng và phản hồi từ các doanh nghiệp theo thời gian thực."
+        subtitle="Xem trạng thái và lịch sử xử lý từng đơn ứng tuyển từ hệ thống."
         status={
           spotlight ? (
             <StatusChip
@@ -287,8 +327,8 @@ const MyApplicationsPage: React.FC = () => {
         }
       />
 
-      {/* Giá trị đếm từ trang đang xem, unit ghi rõ phạm vi. */}
-      <div className="grid grid-cols-1 gap-space-md sm:grid-cols-2 lg:grid-cols-3">
+       {/* Tổng đơn từ API; các số trạng thái chỉ tính trong trang đang xem. */}
+       {applications && total > 0 && <div className="grid grid-cols-1 gap-space-md sm:grid-cols-2 lg:grid-cols-3">
         <CandidateStat
           label="Tổng số đơn nộp"
           value={total}
@@ -297,13 +337,12 @@ const MyApplicationsPage: React.FC = () => {
           tone="primary"
           sub={
             <span className="text-slate-600">
-              Trang này có {content.length} đơn • trung bình điểm sàng lọc{' '}
-              {pageCounts.avgScore != null ? `${pageCounts.avgScore}/100` : 'chưa có'}
+               Đang hiển thị {content.length} đơn ở trang {page + 1}
             </span>
           }
         />
         <CandidateStat
-          label="Đang chờ xét duyệt"
+           label="Đang xét hồ sơ"
           value={pageCounts.pending}
           unit="vị trí"
           icon="pending_actions"
@@ -315,41 +354,34 @@ const MyApplicationsPage: React.FC = () => {
           }
         />
         <CandidateStat
-          label="Đã nhận Offer"
-          value={pageCounts.accepted}
-          unit="đơn"
-          icon="verified"
-          tone="teal"
-          sub={
-            <>
-              <DemoTag>Khối demo — tỷ lệ thành công</DemoTag>
-              <span className="text-slate-600">
-                {content.length ? `Trang này: ${Math.round((pageCounts.accepted / content.length) * 100)}% đạt` : 'Trống'}
-              </span>
-            </>
-          }
+           label="Đang / đã phỏng vấn"
+           value={pageCounts.interviewing}
+           unit="đơn"
+           icon="event_available"
+           tone="teal"
+           sub={<span className="text-slate-600">Trang này có {pageCounts.accepted} đơn trúng tuyển</span>}
         />
-      </div>
+       </div>}
 
       {error && <ErrorBlock message={error} onRetry={() => fetchMyApplications(page)} />}
+
+      {selectedId && (
+        <section id="application-progress" className={`${CARD} scroll-mt-24 p-space-lg`}>
+          <div className="mb-4 flex justify-end">
+            <button type="button" className={adminButton('ghost', 'h-9')} onClick={() => setSearchParams({})}>Đóng chi tiết</button>
+          </div>
+          {detailLoading && <LoadingBlock label="Đang tải tiến độ đơn..." />}
+          {detailError && (
+            <ErrorBlock message={detailError} onRetry={() => setDetailReload((value) => value + 1)} />
+          )}
+          {detail && <ApplicationProgress detail={detail} />}
+        </section>
+      )}
 
       {successMsg && (
         <div className="flex items-start gap-2 rounded-xl bg-teal-100 px-4 py-3 text-ds-body-md text-teal-700" role="status">
           <span className={`${ICON} shrink-0 text-[18px]`}>check_circle</span>
           <span>{successMsg}</span>
-        </div>
-      )}
-
-      {profile && !profile.cvFileName && (
-        <div className={`flex flex-wrap items-center gap-space-sm px-4 py-3 text-ds-body-md text-slate-600 ${SOFT}`}>
-          <span className={`${ICON} text-[20px] text-blue-700`}>info</span>
-          <span>
-            Hồ sơ của bạn chưa có CV. Hãy cập nhật ở{' '}
-            <Link to="/my-profile" className="font-semibold text-primary no-underline hover:underline">
-              trang Hồ sơ &amp; CV
-            </Link>{' '}
-            để nhà tuyển dụng có thể tìm thấy bạn.
-          </span>
         </div>
       )}
 
@@ -379,10 +411,10 @@ const MyApplicationsPage: React.FC = () => {
                     <span className={`${ICON} text-[16px] text-slate-400`}>calendar_today</span>
                     Ngày nộp: {fmtServer(spotlight.createdAt, 'date')} ({timeAgo(spotlight.createdAt)})
                   </span>
-                  {profile?.cvFileName && (
+                   {spotlight.cvFileName && (
                     <span className="flex items-center gap-1">
                       <span className={`${ICON} text-[16px] text-slate-400`}>description</span>
-                      {profile.cvFileName}
+                       {spotlight.cvFileName}
                     </span>
                   )}
                 </div>
@@ -396,7 +428,7 @@ const MyApplicationsPage: React.FC = () => {
           <div className="relative flex flex-col gap-space-sm">
             <div className="flex flex-wrap items-center justify-between gap-space-xs">
               <span className="text-ds-label-md uppercase tracking-wider text-slate-900">
-                Tiến trình xét duyệt {stepsOf(spotlight).length} chặng
+                 Tóm tắt theo trạng thái hiện tại
               </span>
               <span className="text-ds-body-sm font-semibold text-primary">
                 {APPLICATION_STATUS_LABELS[spotlight.status]}
@@ -412,35 +444,23 @@ const MyApplicationsPage: React.FC = () => {
             </div>
           )}
 
-          <div className="relative">
-            <div className={`flex flex-col justify-between gap-space-sm p-space-md ${SOFT}`}>
-              <div className="flex items-start gap-2">
-                <span className={`${ICON} shrink-0 text-[20px] text-primary`}>psychology</span>
-                <div className="flex flex-col">
-                  <span className="flex flex-wrap items-center gap-1 text-ds-label-md font-bold text-primary">
-                    Lời khuyên từ AI Copilot
-                    <DemoTag>Khối demo</DemoTag>
-                  </span>
-                  <p className="m-0 text-ds-body-sm text-slate-600">
-                    Hãy ôn lại các kỹ năng đúng trong mô tả công việc và luyện 1–2 phiên mô phỏng
-                    trước buổi phỏng vấn chính thức.
-                  </p>
-                </div>
-              </div>
-              <Link
-                to="/mock-interviews"
-                className={adminButton('soft', 'w-full justify-center no-underline')}
-              >
-                <span className={`${ICON} text-[16px]`}>smart_toy</span>
-                Luyện phỏng vấn AI
-              </Link>
-            </div>
-          </div>
+           <div className={`relative flex flex-wrap items-center justify-between gap-3 p-space-md ${SOFT}`}>
+             <div>
+               <p className="m-0 text-ds-label-md font-bold text-slate-900">Lịch sử xử lý đơn</p>
+               <p className="m-0 mt-1 text-ds-body-sm text-slate-600">
+                 Xem từng lần cập nhật trạng thái do hệ thống ghi nhận cho đơn #{spotlight.id}.
+               </p>
+             </div>
+             <button type="button" className={adminButton('soft', 'h-10')} onClick={() => openProgress(spotlight.id)}>
+               <span className={`${ICON} text-[16px]`}>timeline</span>
+               Xem tiến độ thực tế
+             </button>
+           </div>
         </section>
       )}
 
-      {/* Thanh tab + tìm kiếm + chuyển kiểu xem. */}
-      <section className={`${CARD} flex flex-col gap-space-md p-space-lg`}>
+       {/* Thanh tab + tìm kiếm + chuyển kiểu xem. */}
+       {applications && total > 0 && <section className={`${CARD} flex flex-col gap-space-md p-space-lg`}>
         <div className="flex flex-wrap items-center justify-between gap-space-sm">
           <div className="flex max-w-full items-center gap-space-xs overflow-x-auto pb-1">
             {tabCounts.map((t) => {
@@ -505,9 +525,9 @@ const MyApplicationsPage: React.FC = () => {
           Tab và ô tìm kiếm lọc trên trang đang xem (trang {page + 1}/{totalPages}); đơn ở trang khác
           vẫn tính trong card "Tổng số đơn nộp".
         </p>
-      </section>
+       </section>}
 
-      {!applications || content.length === 0 ? (
+      {!applications && error ? null : !applications || total === 0 ? (
         <section className={`${CARD} p-space-lg`}>
           <EmptyBlock
             icon="description"
@@ -569,13 +589,17 @@ const MyApplicationsPage: React.FC = () => {
               </div>
 
               <div className="flex flex-col items-stretch justify-between gap-space-sm sm:flex-row sm:items-center">
-                {profile?.cvFileName ? (
-                  <span className="text-ds-body-sm text-slate-400">
-                    CV đã tải lên:{' '}
-                    <span className="font-mono text-ds-label-sm text-slate-600">{profile.cvFileName}</span>
-                  </span>
+                {app.cvFileName ? (
+                  <button
+                    type="button"
+                    className="flex items-center gap-1 text-ds-body-sm text-primary hover:underline"
+                    onClick={() => void saveApplicationCv(app.id, app.cvFileName!).catch(() => window.alert('Không tải được CV đính kèm.'))}
+                  >
+                    <span className={`${ICON} text-[16px]`}>download</span>
+                    CV đã nộp: {app.cvFileName}
+                  </button>
                 ) : (
-                  <span className="text-ds-body-sm text-slate-400">Chưa có CV trong hồ sơ</span>
+                  <span className="text-ds-body-sm text-slate-400">Đơn này không đính kèm CV</span>
                 )}
                 {renderActions(app)}
               </div>
@@ -663,7 +687,10 @@ const MyApplicationsPage: React.FC = () => {
               <span className={`${ICON} text-[18px]`}>chevron_left</span>
               Trước
             </button>
-            {Array.from({ length: totalPages }, (_, i) => (
+            {Array.from(
+              { length: Math.min(5, totalPages) },
+              (_, i) => Math.max(0, Math.min(page - 2, totalPages - 5)) + i,
+            ).map((i) => (
               <button
                 key={i}
                 type="button"
@@ -696,18 +723,18 @@ const MyApplicationsPage: React.FC = () => {
         </div>
       )}
 
-      {/* CTA ngữ cảnh dưới trang — con số so sánh là số minh hoạ của thiết kế. */}
-      <div className="flex flex-col items-center justify-between gap-space-lg rounded-xl bg-gradient-to-r from-primary to-primary-container p-space-lg text-on-primary md:flex-row">
+       {content.some((app) => app.status === 'SCHEDULED' || app.status === 'SHORTLISTED') && (
+       <div className="flex flex-col items-center justify-between gap-space-lg rounded-xl bg-gradient-to-r from-primary to-primary-container p-space-lg text-on-primary md:flex-row">
         <div className="flex items-center gap-space-md">
           <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl bg-white/10 backdrop-blur-md">
             <span className={`${ICON} text-[30px] text-secondary-fixed`}>auto_awesome</span>
           </span>
           <div className="flex flex-col gap-1">
             <h3 className="m-0 text-ds-headline-md font-bold text-on-primary">
-              Tối ưu hóa khả năng trúng tuyển cùng AI Coach
+               Chuẩn bị cho vòng phỏng vấn
             </h3>
             <p className="m-0 max-w-xl text-ds-body-md text-on-primary-container">
-              Luyện một phiên mô phỏng theo đúng mô tả công việc trước buổi phỏng vấn chính thức.
+               Bạn có đơn đang trong quy trình tuyển dụng. Có thể luyện một phiên phỏng vấn thử trước khi trao đổi với nhà tuyển dụng.
             </p>
           </div>
         </div>
@@ -716,9 +743,10 @@ const MyApplicationsPage: React.FC = () => {
           className="inline-flex h-12 w-full shrink-0 items-center justify-center gap-2 rounded-xl bg-secondary-fixed px-space-lg text-ds-label-lg font-bold text-on-secondary-fixed shadow-sm no-underline transition-all hover:brightness-105 md:w-auto"
         >
           <span className={`${ICON} text-[20px]`}>play_circle</span>
-          Bắt đầu Luyện Phỏng vấn Ngay
-        </Link>
-      </div>
+           Luyện phỏng vấn AI
+         </Link>
+       </div>
+       )}
 
       {/* TẠM TẮT (24/11/2026): modal đặt lịch phỏng vấn
       {bookingApp && (

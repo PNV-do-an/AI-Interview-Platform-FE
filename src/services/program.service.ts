@@ -76,6 +76,16 @@ const ProgramService = {
   applyJob: (jobId: number, coverLetter?: string) =>
     httpService.post<ApiResponse<Application>>(`${APPLICATIONS}/jobs/${jobId}`, { coverLetter }),
 
+  applyJobWithCv: (jobId: number, file: File, coverLetter?: string) => {
+    const form = new FormData();
+    form.append('file', file);
+    if (coverLetter) form.append('coverLetter', coverLetter);
+    return httpService.post<ApiResponse<Application>>(`${APPLICATIONS}/jobs/${jobId}/with-cv`, form);
+  },
+
+  downloadApplicationCv: (applicationId: number) =>
+    httpService.get<Blob>(`${APPLICATIONS}/${applicationId}/cv`, { responseType: 'blob' }),
+
   getMyApplications: (params: { page?: number; size?: number }) =>
     httpService.get<ApiResponse<PagedResponse<Application>>>(`${APPLICATIONS}/my`, { params }),
 
@@ -130,6 +140,18 @@ const ProgramService = {
     httpService.get<ApiResponse<MarketSnapshot>>('/api/v1/positions/market', {
       params: limit == null ? undefined : { limit },
     }),
+};
+
+export const saveApplicationCv = async (applicationId: number, fileName: string) => {
+  const response = await ProgramService.downloadApplicationCv(applicationId);
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
 export default ProgramService;

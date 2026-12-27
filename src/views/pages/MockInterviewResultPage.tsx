@@ -337,7 +337,9 @@ const AvatarReportView: React.FC<{ sessionId: number }> = ({ sessionId }) => {
               <span className="font-medium text-slate-900">Thời lượng:</span>
               <span>
                 {totalSec > 0 ? `${Math.max(1, Math.round(totalSec / 60))} phút` : 'chưa ghi nhận'}
-                {` (Hoàn thành ${rows.length}/${session.questionCount || rows.length} câu)`}
+                {session.mode === 'AI_LIVE'
+                  ? ` (${rows.length} lượt trao đổi)`
+                  : ` (Hoàn thành ${rows.length}/${session.questionCount || rows.length} câu)`}
               </span>
             </span>
             {session.companyName && (
@@ -567,7 +569,9 @@ const AvatarReportView: React.FC<{ sessionId: number }> = ({ sessionId }) => {
             <div className="flex flex-col gap-space-sm border-b border-surface-container-high pb-space-md md:flex-row md:items-center md:justify-between">
               <div>
                 <h2 className="text-ds-headline-sm font-bold text-slate-900">
-                  Chi tiết Đánh giá Từng câu hỏi ({rows.length}/{session.questionCount || rows.length} câu)
+                  {session.mode === 'AI_LIVE'
+                    ? `Chi tiết Đánh giá Từng lượt hội thoại (${rows.length} lượt)`
+                    : `Chi tiết Đánh giá Từng câu hỏi (${rows.length}/${session.questionCount || rows.length} câu)`}
                 </h2>
                 <p className="text-ds-body-sm text-slate-600">
                   Nội dung bạn đã trả lời và nhận xét chấm từ chính transcript của phiên

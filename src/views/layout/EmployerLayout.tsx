@@ -11,13 +11,9 @@ const NAV_ITEMS: PortalNavItem[] = [
   { to: '/dashboard', label: 'Tổng quan', end: true },
   { to: '/my-jobs', label: 'Tin tuyển dụng' },
   { to: '/jobs/new', label: 'Đăng tin mới' },
-  { to: '/payments', label: 'Thanh toán' },
 ];
 
 const QUICK_LINKS = [
-  { label: 'Gói dịch vụ', to: '/packages' },
-  { label: 'Đơn hàng của tôi', to: '/my-orders' },
-  { label: 'Bảng giá mentor', to: '/mentor-pricing' },
   { label: 'Rút tiền', to: '/withdrawals' },
   { label: 'Trợ giúp & hỗ trợ', to: '/bug-reports' },
 ];
@@ -28,14 +24,6 @@ const FOOTER_GROUPS = [
     links: [
       { label: 'Đăng tin mới', to: '/jobs/new' },
       { label: 'Quản lý tin đăng', to: '/my-jobs' },
-    ],
-  },
-  {
-    title: 'Dịch vụ',
-    links: [
-      { label: 'Gói dịch vụ', to: '/packages' },
-      { label: 'Đơn hàng', to: '/my-orders' },
-  { label: 'Bảng giá mentor', to: '/mentor-pricing' },
     ],
   },
   {
