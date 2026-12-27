@@ -18,6 +18,7 @@ const DEFAULTS: PublicSettings = {
 let cached: PublicSettings = { ...DEFAULTS };
 let fetchedOnce = false;
 let inflight: Promise<void> | null = null;
+let revision = 0;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
@@ -38,6 +39,7 @@ export const getCachedPublicSettings = (): PublicSettings => cached;
 
 export const applyPublicSettings = (s: Partial<PublicSettings> | null | undefined) => {
   cached = { ...DEFAULTS, ...(s || {}) };
+  revision += 1;
   if (cached.defaultLanguage) {
     document.documentElement.lang = cached.defaultLanguage;
   }
@@ -45,10 +47,12 @@ export const applyPublicSettings = (s: Partial<PublicSettings> | null | undefine
 };
 
 const doFetch = async () => {
+  const startedAtRevision = revision;
   try {
     const res = await httpService.get<{ data: PublicSettings }>('/api/v1/settings/public');
     const data = (res.data as any)?.data ?? res.data;
-    applyPublicSettings(data);
+    // Một lần upload/xóa logo có thể hoàn tất trong lúc GET cũ vẫn đang chờ.
+    if (startedAtRevision === revision) applyPublicSettings(data);
   } catch {
     // keep defaults/cache
   } finally {

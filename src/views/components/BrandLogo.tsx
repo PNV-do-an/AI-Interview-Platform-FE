@@ -1,5 +1,5 @@
 import React from 'react';
-import { useSystemLogo } from '../../hooks/useSystemLogo';
+import { usePublicSettings } from '../../hooks/usePublicSettings';
 import logoMark from '../../assets/logo-mark.png';
 
 /**
@@ -8,9 +8,10 @@ import logoMark from '../../assets/logo-mark.png';
  * 1254px nặng 1.2MB, không đưa vào bundle.
  * Khi có logo hệ thống (data URL admin upload) thì render qua `src`, ngược lại fallback về asset mặc định.
  */
-export const LogoMark: React.FC<{ className?: string; src?: string }> = ({ className = 'h-6', src }) => (
-  <img src={src ?? logoMark} alt="AI Interview" className={`${className} w-auto object-contain shrink-0`} />
-);
+export const LogoMark: React.FC<{ className?: string; src?: string }> = ({ className = 'h-6', src }) => {
+  const { settings } = usePublicSettings();
+  return <img src={src ?? settings.logoUrl ?? logoMark} alt="AI Interview" className={`${className} w-auto object-contain shrink-0`} />;
+};
 
 /**
  * Mark không chứa chữ nên mọi chỗ cần nhận diện thương hiệu đều phải kèm tên sản phẩm —
@@ -22,11 +23,9 @@ const BrandLogo: React.FC<{ markClass?: string; nameClass?: string; sub?: string
   nameClass = 'text-[15px] font-bold tracking-tight',
   sub,
 }) => {
-  const { logo } = useSystemLogo();
-  const src = logo?.logoUrl ?? undefined;
   return (
     <span className="inline-flex items-center gap-2 min-w-0">
-      <LogoMark className={markClass} src={src} />
+      <LogoMark className={markClass} />
       <span className="flex flex-col min-w-0 leading-tight">
         <span className={`${nameClass} truncate`}>AI Interview</span>
         {sub && (
