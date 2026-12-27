@@ -104,16 +104,16 @@ const ReadonlyCell: React.FC<{ label: string; icon: string; iconCls: string; val
   </div>
 );
 
-const MessageRow: React.FC<{ kind: 'success' | 'error'; children: React.ReactNode }> = ({ kind, children }) => (
+const MessageRow: React.FC<{ kind: 'success' | 'error' | 'info'; children: React.ReactNode }> = ({ kind, children }) => (
   <p
     role="status"
     className={`m-0 flex flex-wrap items-center gap-1.5 rounded-lg px-3 py-2 text-ds-body-sm ${
-      kind === 'success'
-        ? 'bg-secondary-container/50 text-on-secondary-container'
-        : 'bg-error-container text-on-error-container'
+      kind === 'success' ? 'bg-secondary-container/50 text-on-secondary-container'
+        : kind === 'info' ? 'bg-primary-fixed/50 text-on-primary-fixed-variant'
+          : 'bg-error-container text-on-error-container'
     }`}
   >
-    <span className={`${ICON} text-[18px]`}>{kind === 'success' ? 'check_circle' : 'error'}</span>
+    <span className={`${ICON} text-[18px]`}>{kind === 'success' ? 'check_circle' : kind === 'info' ? 'info' : 'error'}</span>
     <span className="flex-1 min-w-0">{children}</span>
   </p>
 );
@@ -133,7 +133,9 @@ const AdminAccountSettingsPage: React.FC = () => {
 
 
   const [avatarBusy, setAvatarBusy] = useState(false);
-  const [avatarMsg, setAvatarMsg] = useState<{ kind: 'success' | 'error'; text: string } | null>(null);
+  const [avatarMsg, setAvatarMsg] = useState<{ kind: 'success' | 'error' | 'info'; text: string } | null>(null);
+  // undefined: không đổi ảnh; null: xóa ảnh; string: ảnh mới chờ lưu.
+  const [pendingAvatar, setPendingAvatar] = useState<string | null | undefined>(undefined);
   const avatarInput = useRef<HTMLInputElement>(null);
 
   const [sessions, setSessions] = useState<UserSessionInfo[]>([]);
@@ -190,38 +192,55 @@ const AdminAccountSettingsPage: React.FC = () => {
   const role = profile?.role ?? user?.role ?? 'ROLE_ADMIN';
   const status = profile?.status ?? 'ACTIVE';
   const statusMeta = STATUS_VN[status] ?? STATUS_VN.ACTIVE;
-  const dirty = !!profile && (fullName !== profile.fullName || phone !== (profile.phone ?? ''));
-  const canSave = !!profile && !saving && dirty && fullName.trim().length > 0;
+  const fieldsDirty = !!profile && (fullName !== profile.fullName || phone !== (profile.phone ?? ''));
+  const avatarDirty = !!profile && pendingAvatar !== undefined && pendingAvatar !== (profile.avatar ?? null);
+  const dirty = fieldsDirty || avatarDirty;
+  const canSave = !!profile && !saving && !avatarBusy && dirty && fullName.trim().length > 0;
 
   const saveProfile = useCallback(async () => {
     if (!profile || !canSave) return;
     setSaving(true);
     setSaveMsg(null);
+    let fieldsSaved = false;
     try {
-      const res = await AdminService.updateProfile(profile.id, { fullName: fullName.trim(), phone: phone.trim() });
-      const updated = res.data.data?.user;
-      if (!alive.current) return;
-      if (updated) {
-        setProfile(updated);
-        setFullName(updated.fullName);
-        setPhone(updated.phone ?? '');
+      if (fieldsDirty) {
+        const res = await AdminService.updateProfile(profile.id, { fullName: fullName.trim(), phone: phone.trim() });
+        if (!alive.current) return;
+        const updated = res.data.data?.user;
+        setProfile(prev => updated ?? (prev ? { ...prev, fullName: fullName.trim(), phone: phone.trim() } : prev));
+        setFullName(updated?.fullName ?? fullName.trim());
+        setPhone(updated?.phone ?? phone.trim());
+        fieldsSaved = true;
       }
-      const renamed = !!user && !!updated && updated.fullName !== user.fullName;
+      if (avatarDirty) {
+        if (pendingAvatar === null) await AuthService.deleteAvatar();
+        else if (pendingAvatar) await AuthService.uploadAvatar(pendingAvatar);
+        if (!alive.current) return;
+        setProfile(prev => (prev ? { ...prev, avatar: pendingAvatar ?? null } : prev));
+        setPendingAvatar(undefined);
+        setAvatarMsg({ kind: 'success', text: pendingAvatar === null ? 'Đã lưu thay đổi: xóa ảnh đại diện.' : 'Đã lưu ảnh đại diện mới.' });
+      }
+      const renamed = fieldsDirty && !!user && fullName.trim() !== user.fullName;
       setSaveMsg({
         kind: 'success',
-        text: `${res.data.message ?? 'Hồ sơ đã được cập nhật'}${renamed ? ' — tên trên thanh tiêu đề đổi sau khi đăng nhập lại.' : ''}`,
+        text: `Đã lưu thông tin cá nhân${renamed ? ' — tên trên thanh tiêu đề đổi sau khi đăng nhập lại.' : ''}`,
       });
     } catch (err) {
-      if (alive.current) setSaveMsg({ kind: 'error', text: errorText(err, 'Không lưu được hồ sơ.') });
+      if (alive.current) setSaveMsg({
+        kind: 'error',
+        text: `${fieldsSaved ? 'Họ tên/số điện thoại đã lưu, nhưng ảnh chưa lưu. ' : ''}${errorText(err, 'Không lưu được hồ sơ.')}`,
+      });
     } finally {
       if (alive.current) setSaving(false);
     }
-  }, [canSave, fullName, phone, profile, user]);
+  }, [avatarDirty, canSave, fieldsDirty, fullName, pendingAvatar, phone, profile, user]);
 
   const cancelChanges = useCallback(() => {
     if (!profile) return;
     setFullName(profile.fullName);
     setPhone(profile.phone ?? '');
+    setPendingAvatar(undefined);
+    setAvatarMsg(null);
     setSaveMsg(null);
   }, [profile]);
 
@@ -241,32 +260,25 @@ const AdminAccountSettingsPage: React.FC = () => {
     setAvatarMsg(null);
     try {
       const dataUrl = await readFileAsDataUrl(file);
-      const res = await AuthService.uploadAvatar(dataUrl);
       if (!alive.current) return;
-      // BE trả data rỗng -> tự dán chuỗi vừa gửi vào hồ sơ để ảnh hiện ngay không cần tải lại màn.
-      setProfile(prev => (prev ? { ...prev, avatar: dataUrl } : prev));
-      setAvatarMsg({ kind: 'success', text: res.data.message ?? 'Đã cập nhật ảnh đại diện' });
+      setPendingAvatar(dataUrl);
+      setAvatarMsg({ kind: 'info', text: 'Đã chọn ảnh mới. Nhấn “Lưu thông tin cá nhân” để lưu ảnh.' });
     } catch (err) {
-      if (alive.current) setAvatarMsg({ kind: 'error', text: errorText(err, 'Không tải được ảnh lên.') });
+      if (alive.current) setAvatarMsg({ kind: 'error', text: errorText(err, 'Không đọc được ảnh.') });
     } finally {
       if (alive.current) setAvatarBusy(false);
     }
   }, []);
 
-  const removeAvatar = useCallback(async () => {
-    setAvatarBusy(true);
-    setAvatarMsg(null);
-    try {
-      const res = await AuthService.deleteAvatar();
-      if (!alive.current) return;
-      setProfile(prev => (prev ? { ...prev, avatar: null } : prev));
-      setAvatarMsg({ kind: 'success', text: res.data.message ?? 'Đã xóa ảnh đại diện' });
-    } catch (err) {
-      if (alive.current) setAvatarMsg({ kind: 'error', text: errorText(err, 'Không xóa được ảnh đại diện.') });
-    } finally {
-      if (alive.current) setAvatarBusy(false);
+  const removeAvatar = useCallback(() => {
+    if (!profile?.avatar) {
+      setPendingAvatar(undefined);
+      setAvatarMsg(null);
+      return;
     }
-  }, []);
+    setPendingAvatar(null);
+    setAvatarMsg({ kind: 'info', text: 'Ảnh sẽ được xóa khi bạn nhấn “Lưu thông tin cá nhân”.' });
+  }, [profile?.avatar]);
 
   const revokeDevice = useCallback(async (sessionId: number) => {
     setRevokingId(sessionId);
@@ -349,7 +361,7 @@ const AdminAccountSettingsPage: React.FC = () => {
             {!loading && (
               <>
                 <div className="flex flex-col sm:flex-row items-center sm:items-start gap-space-lg bg-surface-container-low p-space-md rounded-xl">
-                  <Avatar name={fullName || user?.fullName || ''} src={profile?.avatar} />
+                   <Avatar name={fullName || user?.fullName || ''} src={pendingAvatar !== undefined ? pendingAvatar : profile?.avatar} />
                   <div className="flex-1 min-w-0 text-center sm:text-left flex flex-col gap-2">
                     <div className="flex flex-wrap items-center justify-center sm:justify-start gap-space-sm">
                       <input
@@ -362,18 +374,18 @@ const AdminAccountSettingsPage: React.FC = () => {
                       <button
                         type="button"
                         disabled={avatarBusy || !profile}
-                        title={avatarBusy ? 'Đang gửi ảnh lên hệ thống' : undefined}
+                         title={avatarBusy ? 'Đang đọc ảnh' : undefined}
                         onClick={() => avatarInput.current?.click()}
                         className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-surface-container-lowest text-primary text-ds-label-md font-semibold shadow-sm border-0 disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         <span className={`${ICON} text-[18px]`}>cloud_upload</span>
-                        {avatarBusy ? 'Đang tải ảnh...' : 'Tải ảnh mới'}
+                         {avatarBusy ? 'Đang đọc ảnh...' : 'Chọn ảnh mới'}
                       </button>
                       <button
                         type="button"
-                        disabled={avatarBusy || !profile?.avatar}
-                        title={!profile?.avatar ? 'Tài khoản chưa có ảnh để xóa' : undefined}
-                        onClick={() => void removeAvatar()}
+                         disabled={avatarBusy || !(pendingAvatar !== undefined ? pendingAvatar : profile?.avatar)}
+                         title={!(pendingAvatar !== undefined ? pendingAvatar : profile?.avatar) ? 'Tài khoản chưa có ảnh để xóa' : undefined}
+                         onClick={removeAvatar}
                         className="inline-flex items-center gap-1 px-3 py-2 rounded-lg text-error text-ds-label-md font-semibold hover:bg-error-container/40 transition-colors border-0 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-transparent"
                       >
                         <span className={`${ICON} text-[18px]`}>delete</span>
@@ -382,6 +394,7 @@ const AdminAccountSettingsPage: React.FC = () => {
                     </div>
                     <p className="text-ds-body-sm text-on-surface-variant leading-relaxed">
                       Định dạng hỗ trợ PNG, JPG hoặc WEBP. Dung lượng tối đa 2MB. Khuyến nghị ảnh vuông tỉ lệ 1:1 (400x400px).
+                      {' '}Ảnh chỉ được lưu khi bạn nhấn “Lưu thông tin cá nhân”.
                     </p>
                     {avatarMsg && (
                       <div className="text-left">
@@ -473,7 +486,7 @@ const AdminAccountSettingsPage: React.FC = () => {
                 type="button"
                 onClick={saveProfile}
                 disabled={!canSave}
-                title={!dirty ? 'Chưa có thay đổi nào để gửi' : undefined}
+                 title={!dirty ? 'Chưa có thay đổi nào để gửi' : undefined}
                 className={adminButton('primary', 'flex-1 sm:flex-none disabled:opacity-50')}
               >
                 <span className={`${ICON} text-[18px]`}>save</span>

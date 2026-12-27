@@ -11,8 +11,7 @@ import {
   fmtServer,
   timeAgo,
 } from '../components/adminKit';
-import { useSystemLogo } from '../../hooks/useSystemLogo';
-import { refreshPublicSettings } from '../../hooks/usePublicSettings';
+import { applyPublicSettings, getCachedPublicSettings, refreshPublicSettings } from '../../hooks/usePublicSettings';
 
 /**
  * Cấu hình hệ thống (mockup Stitch `cấu hình hệ thống`) — DATA page.
@@ -206,8 +205,6 @@ const AdminSystemSettingsPage: React.FC = () => {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const alive = useRef(true);
 
-  const { refresh: refreshLogo } = useSystemLogo();
-
   useEffect(() => {
     // React 18 StrictMode (dev) chạy effect 2 lần (mount -> cleanup -> remount);
     // phải reset ref về true sau cleanup để load() vẫn thấy trang thái loading.
@@ -284,7 +281,7 @@ const AdminSystemSettingsPage: React.FC = () => {
       const res = await AdminService.updateLogo(dataUrl);
       if (!alive.current) return;
       setLogo(res.data.data ?? null);
-      void refreshLogo();
+      applyPublicSettings({ ...getCachedPublicSettings(), logoUrl: res.data.data?.logoUrl ?? dataUrl });
       void refreshPublicSettings();
       showToast('Đã cập nhật logo hệ thống');
     } catch (err) {
@@ -301,7 +298,7 @@ const AdminSystemSettingsPage: React.FC = () => {
       await AdminService.deleteLogo();
       if (!alive.current) return;
       setLogo({ logoUrl: null, updatedAt: null, updatedBy: null });
-      void refreshLogo();
+      applyPublicSettings({ ...getCachedPublicSettings(), logoUrl: null });
       void refreshPublicSettings();
       showToast('Đã xóa logo, giao diện quay về logo mặc định');
     } catch (err) {

@@ -1,4 +1,4 @@
-import React, { Suspense, lazy } from 'react';
+import React, { Suspense, lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { usePublicSettings } from './hooks/usePublicSettings';
@@ -100,7 +100,17 @@ const WorkspaceLayout: React.FC = () => {
 };
 
 const App: React.FC = () => {
-  usePublicSettings();
+  const { settings } = usePublicSettings();
+  useEffect(() => {
+    const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+    if (!icon) return;
+    const fallback = icon.dataset.defaultHref || icon.getAttribute('href') || '/favicon.png';
+    icon.dataset.defaultHref = fallback;
+    icon.href = settings.logoUrl || fallback;
+    icon.type = settings.logoUrl?.startsWith('data:image/svg+xml') ? 'image/svg+xml'
+      : settings.logoUrl?.startsWith('data:image/jpeg') ? 'image/jpeg'
+        : settings.logoUrl?.startsWith('data:image/webp') ? 'image/webp' : 'image/png';
+  }, [settings.logoUrl]);
   return (
     <BrowserRouter>
       <AuthProvider>
