@@ -66,7 +66,7 @@ export const PROFICIENCY_LABELS: Record<ProficiencyLevel, string> = {
 };
 
 /** Template CV do admin quản lý (GET /api/v1/cv/templates). */
-export type CvLayoutKey = 'classic' | 'modern' | 'minimal';
+export type CvLayoutKey = 'classic' | 'modern' | 'minimal' | 'editorial' | 'sidebar' | 'executive';
 
 export interface CvTemplate {
   id: string;

@@ -11,16 +11,22 @@ const LAYOUT_OPTIONS: { value: CvLayoutKey; label: string; description: string }
   { value: 'classic', label: 'Classic', description: 'Bố cục cổ điển, trang trọng' },
   { value: 'modern', label: 'Modern', description: 'Hiện đại, phù hợp IT / startup' },
   { value: 'minimal', label: 'Minimal', description: 'Tối giản, tập trung nội dung' },
+  { value: 'editorial', label: 'Editorial', description: 'Phong cách tạp chí, điểm nhấn đỏ gạch' },
+  { value: 'sidebar', label: 'Sidebar', description: 'Hai cột, thông tin phụ bên trái' },
+  { value: 'executive', label: 'Executive', description: 'Trang nhã với điểm nhấn vàng đồng' },
 ];
 
 const LAYOUT_LABEL: Record<string, string> = {
   classic: 'Classic',
   modern: 'Modern',
   minimal: 'Minimal',
+  editorial: 'Editorial',
+  sidebar: 'Sidebar',
+  executive: 'Executive',
 };
 
 const toLayoutKey = (value: string): CvLayoutKey => (
-  value === 'modern' || value === 'minimal' ? value : 'classic'
+  LAYOUT_OPTIONS.some((option) => option.value === value) ? value as CvLayoutKey : 'classic'
 );
 
 const textareaClass =
@@ -197,7 +203,7 @@ const AdminCvTemplatePage: React.FC = () => {
       <AdminPageHeader
         crumbs={[{ label: 'Hệ thống Quản trị', icon: 'shield' }, { label: 'Mẫu CV' }]}
         title="Mẫu CV"
-        subtitle="Quản lý metadata của các mẫu CV dùng trong trình tạo CV: mã, tên, mô tả, layout hiển thị, thứ tự và trạng thái. Layout vẫn do giao diện render theo 3 kiểu cố định."
+        subtitle="Quản lý mẫu CV dùng trong trình tạo CV: mã, tên, mô tả, bố cục hiển thị, thứ tự và trạng thái."
         actions={(
           <button type="button" onClick={openCreate} className={adminButton('primary')}>
             <span className={`${ICON} text-[18px]`} aria-hidden="true">add</span>Thêm template
