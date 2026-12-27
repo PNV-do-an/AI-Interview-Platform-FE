@@ -1,13 +1,11 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
 import ProgramService from '../../services/program.service';
 import CvService from '../../services/cv.service';
 import InterviewService from '../../services/interview.service';
 import { useDashboardResource } from '../../hooks/useDashboardResource';
-import OrderService from '../../services/order.service';
 import { APPLICATION_STATUS_LABELS, Application } from '../../models/Program.model';
-import { Order, formatVnd } from '../../models/Order.model';
 import { InterviewCompetencyScores, InterviewSession } from '../../models/Interview.model';
 import { parseServerTimestamp } from '../../utils/date';
 import {
@@ -17,8 +15,6 @@ import {
   ICON,
   SOFT,
   StatusChip,
-  Stepper,
-  Step,
 } from '../components/candidateKit';
 import { LoadingBlock, Pill, ErrorBlock } from '../components/adminKit';
 
@@ -46,31 +42,6 @@ const greeting = () => {
 /** Nhãn dải điểm — dẫn xuất từ điểm thật, cùng thang với màn Báo cáo. */
 const scoreBand = (score: number) =>
   score >= 90 ? 'Xuất sắc' : score >= 80 ? 'Tốt' : score >= 70 ? 'Khá tốt' : score >= 50 ? 'Cần cải thiện' : 'Cần cố gắng';
-
-/**
- * Ánh xạ `Application.status` thành 5 chặng tuyển dụng của mockup. Đây là cách trình bày
- * lại đúng trạng thái thật từ BE, không phải dữ liệu mới.
- */
-const stagesOf = (app: Application): Step[] => {
-  const order: Record<Application['status'], number> = {
-    PENDING: 1, SCHEDULED: 2, INTERVIEWED: 3, ACCEPTED: 4, REJECTED: 3, CANCELLED: 3,
-  };
-  const at = order[app.status];
-  const failed = app.status === 'REJECTED' || app.status === 'CANCELLED';
-  const state = (i: number): Step['state'] => {
-    if (failed && i >= at) return i === at ? 'failed' : 'todo';
-    if (i < at) return 'done';
-    if (i === at) return 'current';
-    return 'todo';
-  };
-  return [
-    { label: 'Nộp CV', state: 'done' },
-    { label: 'Sơ loại HR', state: state(1) },
-    { label: 'Phỏng vấn', state: state(2) },
-    { label: 'Đánh giá', state: state(3) },
-    { label: app.status === 'ACCEPTED' ? 'Trúng tuyển' : 'Kết quả', state: state(4) },
-  ];
-};
 
 const monogram = (name?: string) =>
   (name || '-')
@@ -245,7 +216,12 @@ const CandidateDashboard: React.FC = () => {
                         {APPLICATION_STATUS_LABELS[app.status]}
                       </Pill>
                     </div>
-                    <Stepper steps={stagesOf(app)} />
+                    <p className="m-0 text-ds-body-sm text-slate-600">
+                      Trạng thái hiện tại: {APPLICATION_STATUS_LABELS[app.status]}
+                    </p>
+                    <Link to={`/my-applications?application=${app.id}`} className="text-ds-label-md font-semibold text-primary no-underline hover:underline">
+                      Xem tiến độ đơn #{app.id} →
+                    </Link>
                   </div>
                 ))}
               </div>
@@ -546,13 +522,10 @@ const CandidateDashboard: React.FC = () => {
  */
 const ROLE_LINKS: Record<string, { to: string; label: string; description: string; icon: string }[]> = {
   employer: [
-    { to: '/my-jobs', label: 'Tin đã đăng', description: 'Quản lý các tin đang tuyển', icon: 'work' },
+    { to: '/my-jobs', label: 'Tin đăng & ứng viên', description: 'Xem người ứng tuyển và CV theo từng tin', icon: 'work' },
     { to: '/jobs/new', label: 'Đăng tin mới', description: 'Tạo tin tuyển dụng mới', icon: 'add' },
     // TẠM TẮT (24/11/2026): đặt lịch phỏng vấn
     // { to: '/my-slots', label: 'Lịch trống', description: 'Khung giờ phỏng vấn bạn mở cho ứng viên', icon: 'event' },
-    { to: '/payments', label: 'Thanh toán', description: 'Mua gói và theo dõi giao dịch', icon: 'payments' },
-    { to: '/packages', label: 'Gói dịch vụ', description: 'Mua lượt đăng tin và lượt phỏng vấn', icon: 'deployed_code' },
-    { to: '/my-orders', label: 'Đơn hàng', description: 'Lịch sử thanh toán các gói dịch vụ', icon: 'receipt_long' },
   ],
   admin: [
     { to: '/admin/dashboard', label: 'Trang quản trị', description: 'Mở khu vực quản trị', icon: 'dashboard' },
@@ -565,14 +538,6 @@ const ROLE_LINKS: Record<string, { to: string; label: string; description: strin
 const WorkspaceDashboard: React.FC = () => {
   const { user } = useAuth();
   const role = user?.role ?? '';
-  const [orders, setOrders] = useState<Order[]>([]);
-
-  useEffect(() => {
-    OrderService.getMyOrders()
-      .then((res) => setOrders(res.data.data ?? []))
-      .catch(() => { /* danh sách đơn để trống khi chưa có dữ liệu */ });
-  }, []);
-
   const links = [
     ...(role === 'ROLE_ADMIN'
       ? [...ROLE_LINKS.admin, ...ROLE_LINKS.employer]
@@ -580,11 +545,6 @@ const WorkspaceDashboard: React.FC = () => {
         ? [...ROLE_LINKS.staff, ...ROLE_LINKS.employer]
         : ROLE_LINKS.employer),
   ].filter((item) => role !== 'ROLE_INTERVIEWER' || !item.to.startsWith('/admin'));
-
-  const pendingOrders = orders.filter((order) => order.status === 'PENDING');
-  const paidTotal = orders
-    .filter((order) => order.status === 'PAID')
-    .reduce((sum, order) => sum + order.amount, 0);
 
   const roleMeta = role === 'ROLE_ADMIN'
     ? {
@@ -602,9 +562,9 @@ const WorkspaceDashboard: React.FC = () => {
       }
       : {
         eyebrow: 'Talent / hiring workspace',
-        description: 'Quản lý tin tuyển dụng, thanh toán và các công cụ cần thiết cho đội ngũ tuyển dụng.',
+        description: 'Quản lý tin tuyển dụng và theo dõi ứng viên đã nộp hồ sơ.',
         primary: { to: '/jobs/new', label: 'Đăng tin mới', icon: 'add' },
-        secondary: { to: '/packages', label: 'Mua gói dịch vụ', icon: 'shopping_cart' },
+        secondary: { to: '/my-jobs', label: 'Xem người ứng tuyển', icon: 'groups' },
       };
 
   return (
@@ -643,71 +603,8 @@ const WorkspaceDashboard: React.FC = () => {
         </div>
       </section>
 
-      {/* Tóm tắt thanh toán */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        {[
-          {
-            label: 'Tổng đã thanh toán',
-            value: formatVnd(paidTotal),
-            icon: 'payments',
-            tone: 'bg-[#e9dff0] text-[#604273]',
-          },
-          {
-            label: 'Đơn chờ thanh toán',
-            value: `${pendingOrders.length} đơn`,
-            icon: 'receipt_long',
-            tone: 'bg-[#f6d0c5] text-[#7b392d]',
-          },
-        ].map((item) => (
-          <div key={item.label} className="flex items-start gap-3 rounded-2xl border border-[#d9d0c3] bg-[#fffdf7] p-5 shadow-[3px_3px_0_#e2d9cc]">
-            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${item.tone}`}>
-              <span className="material-symbols-outlined text-[22px]" aria-hidden="true">{item.icon}</span>
-            </span>
-            <div className="min-w-0">
-              <p className="m-0 text-xs font-semibold uppercase tracking-[0.12em] text-[#6f6675]">{item.label}</p>
-              <p className="m-0 mt-1 truncate text-lg font-bold tracking-tight text-[#28212e]">{item.value}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-
       <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
-        {/* Hành động thanh toán */}
-        <section className="overflow-hidden rounded-2xl border border-[#d9d0c3] bg-[#fffdf7] shadow-[3px_3px_0_#e2d9cc] lg:col-span-4">
-          <div className="border-b border-[#d9d0c3] bg-[#e9dff0] px-5 py-4 text-[#28212e]">
-            <div className="flex items-center gap-2 text-sm font-bold">
-              <span className="material-symbols-outlined text-[20px] text-[#604273]" aria-hidden="true">shopping_cart</span>
-              Gói dịch vụ &amp; thanh toán
-            </div>
-            <p className="m-0 mt-3 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#6f6675]">Thanh toán trực tiếp qua payOS</p>
-            <p className="m-0 text-sm font-semibold text-[#604273]">Không cần nạp ví</p>
-          </div>
-          <div className="flex flex-col gap-2 p-4">
-            <Link
-              to="/packages"
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-[#604273] px-4 text-sm font-semibold text-[#fffdf7] no-underline transition-colors hover:bg-[#492f59]"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">inventory_2</span>
-              Mua gói dịch vụ
-            </Link>
-            <Link
-              to="/payments"
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#d9d0c3] bg-[#fffdf7] px-4 text-sm font-semibold text-[#514957] no-underline transition-colors hover:border-[#604273]/40 hover:text-[#604273]"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">payments</span>
-              Trung tâm thanh toán
-            </Link>
-            <Link
-              to="/my-orders"
-              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#d9d0c3] bg-[#fffdf7] px-4 text-sm font-semibold text-[#514957] no-underline transition-colors hover:border-[#604273]/40 hover:text-[#604273]"
-            >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">receipt_long</span>
-              Đơn hàng của tôi
-            </Link>
-          </div>
-        </section>
-
-        <section className="rounded-2xl border border-[#d9d0c3] bg-[#fffdf7] p-5 shadow-[3px_3px_0_#e2d9cc] lg:col-span-8">
+        <section className="rounded-2xl border border-[#d9d0c3] bg-[#fffdf7] p-5 shadow-[3px_3px_0_#e2d9cc] lg:col-span-12">
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="m-0 font-mono text-[10px] font-bold uppercase tracking-[0.14em] text-[#ee795f]">Lối tắt theo vai trò</p>

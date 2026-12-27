@@ -1,6 +1,7 @@
 ﻿import React, { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useEmployerJobController } from '../../controllers/useEmployerJobController';
+import { saveApplicationCv } from '../../services/program.service';
 import {
   APPLICATION_STATUS_LABELS,
   Application,
@@ -9,6 +10,7 @@ import {
 } from '../../models/Program.model';
 import { parseServerTimestamp } from '../../utils/date';
 import ConfirmDialog from '../components/ConfirmDialog';
+import ApplicationProgress from '../components/ApplicationProgress';
 import {
   EmptyState,
   ErrorBanner,
@@ -23,8 +25,8 @@ import {
 const textareaClass = `${inputClass.replace('h-9', 'py-2')} min-h-[80px] resize-y`;
 
 /**
- * `my-jobs` khÃ´ng cÃ³ endpoint thá»‘ng kÃª riÃªng (khÃ¡c mÃ n admin), nÃªn tháº» sá»‘ liá»‡u, tab lá»c vÃ 
- * báº£ng cÃ¹ng tÃ­nh tá»« má»™t láº§n táº£i danh sÃ¡ch.
+  * `my-jobs` không có endpoint thống kê riêng, nên thẻ số liệu, tab lọc và
+  * bảng cùng tính từ một lần tải danh sách.
  */
 const LOAD_ALL_SIZE = 100;
 
@@ -35,7 +37,7 @@ const searchNormalize = (value: string) =>
 
 const formatJobDate = (value: string) => {
   const date = parseServerTimestamp(value);
-  return date ? date.toLocaleDateString('vi-VN') : 'â€”';
+  return date ? date.toLocaleDateString('vi-VN') : '—';
 };
 
 const tabButtonClass = (active: boolean) =>
@@ -70,9 +72,9 @@ const StatCard: React.FC<{
 
 const MyJobsPage: React.FC = () => {
   const {
-    myJobs, applications, suggestions, funnel, loading, error, successMsg,
+    myJobs, applications, suggestions, funnel, applicationDetail, loading, error, successMsg,
     fetchMyJobs, changeStatus, withdrawJob, deleteJob, fetchApplications, fetchSuggestions,
-    fetchFunnel, fetchReviewNotes, evaluate,
+    fetchFunnel, fetchReviewNotes, fetchApplicationDetail, evaluate,
   } = useEmployerJobController();
 
   const [selectedJob, setSelectedJob] = useState<JobSummary | null>(null);
@@ -83,6 +85,15 @@ const MyJobsPage: React.FC = () => {
   const [pendingDelete, setPendingDelete] = useState<JobSummary | null>(null);
   const [activeTab, setActiveTab] = useState<JobTab>('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [panel, setPanel] = useState<'applications' | 'suggestions' | 'funnel' | null>(null);
+  const [applicationPage, setApplicationPage] = useState(0);
+  const [selectedApplicationId, setSelectedApplicationId] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (panel === 'applications' && selectedJob) {
+      document.getElementById('job-applications')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [panel, selectedJob]);
 
   useEffect(() => {
     fetchMyJobs(0, LOAD_ALL_SIZE);
@@ -145,18 +156,25 @@ const MyJobsPage: React.FC = () => {
 
   const openApplications = async (job: JobSummary) => {
     setSelectedJob(job);
+    setPanel('applications');
+    setApplicationPage(0);
+    setSelectedApplicationId(null);
     setEvalApp(null);
-    await fetchApplications(job.id);
+    await fetchApplications(job.id, 0);
   };
 
   const openSuggestions = async (job: JobSummary) => {
     setSelectedJob(job);
+    setPanel('suggestions');
+    setSelectedApplicationId(null);
     setEvalApp(null);
     await fetchSuggestions(job.id);
   };
 
   const openFunnel = async (job: JobSummary) => {
     setSelectedJob(job);
+    setPanel('funnel');
+    setSelectedApplicationId(null);
     setEvalApp(null);
     await fetchFunnel(job.id);
   };
@@ -168,7 +186,8 @@ const MyJobsPage: React.FC = () => {
 
   const submitEvaluate = async (status: string) => {
     if (!evalApp) return;
-    const ok = await evaluate(evalApp.id, {
+    const evaluatedId = evalApp.id;
+    const ok = await evaluate(evaluatedId, {
       status,
       score: score ? Number(score) : undefined,
       feedback: feedback || undefined,
@@ -177,8 +196,17 @@ const MyJobsPage: React.FC = () => {
       setEvalApp(null);
       setScore('');
       setFeedback('');
-      await fetchApplications(selectedJob.id);
+      await fetchApplications(selectedJob.id, applicationPage);
+      if (selectedApplicationId === evaluatedId) await fetchApplicationDetail(evaluatedId);
     }
+  };
+
+  const goToApplicationPage = async (page: number) => {
+    if (!selectedJob) return;
+    setEvalApp(null);
+    setSelectedApplicationId(null);
+    setApplicationPage(page);
+    await fetchApplications(selectedJob.id, page);
   };
 
   const rowButtonClass = `${buttonClass('ghost')} min-h-11 px-2 text-label-sm lg:min-h-0`;
@@ -188,9 +216,9 @@ const MyJobsPage: React.FC = () => {
       {/* TOP HEADER / ACTION BAR */}
       <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
         <div className="flex flex-col gap-1">
-          <h1 className="m-0 text-headline-lg text-slate-900">Quáº£n lÃ½ tin tuyá»ƒn dá»¥ng (JD)</h1>
+          <h1 className="m-0 text-headline-lg text-slate-900">Quản lý tin tuyển dụng (JD)</h1>
           <p className="m-0 text-body-md text-slate-900-variant">
-            Táº¡o má»›i, theo dÃµi tráº¡ng thÃ¡i kiá»ƒm duyá»‡t cá»§a quáº£n trá»‹ viÃªn vÃ  Ä‘Ã³ng/má»Ÿ nháº­n há»“ sÆ¡
+            Tạo mới, theo dõi trạng thái kiểm duyệt và xem người đã ứng tuyển vào từng tin.
           </p>
         </div>
         <Link
@@ -198,11 +226,11 @@ const MyJobsPage: React.FC = () => {
           className={`${buttonClass('primary', 'no-underline')} flex h-10 shrink-0 items-center gap-2 px-4`}
         >
           <span className="material-symbols-outlined text-[20px]">add</span>
-          Táº¡o JD má»›i
+          Tạo JD mới
         </Link>
       </div>
 
-      {loading && <LoadingState label="Äang táº£iâ€¦" />}
+      {loading && <LoadingState label="Đang tải…" />}
       <ErrorBanner message={error} />
       {successMsg && (
         <div className="flex items-start gap-2 rounded-lg bg-success-bg px-3 py-2.5 text-body-sm text-success-text" role="status">
@@ -214,41 +242,41 @@ const MyJobsPage: React.FC = () => {
       {/* METRICS OVERVIEW */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
         <StatCard
-          label="Tá»•ng sá»‘ JD"
+          label="Tổng số JD"
           icon="article"
           value={stats.total}
-          unit="tin Ä‘Äƒng"
+          unit="tin đăng"
           valueClass="text-slate-900"
           footer={(
             <span className="flex items-center justify-between">
-              <span>{stats.open} Ä‘ang má»Ÿ</span>
-              <span className="text-slate-400">{stats.closed} táº¡m Ä‘Ã³ng</span>
+              <span>{stats.open} đang mở</span>
+              <span className="text-slate-400">{stats.closed} tạm đóng</span>
             </span>
           )}
         />
         <StatCard
-          label="Chá» phÃª duyá»‡t"
+          label="Chờ phê duyệt"
           icon="hourglass_top"
           value={stats.pending}
-          unit="yÃªu cáº§u"
+          unit="yêu cầu"
           valueClass="text-blue-700"
-          footer={<span>Äang chá» quáº£n trá»‹ viÃªn xÃ©t duyá»‡t</span>}
+          footer={<span>Đang chờ quản trị viên xét duyệt</span>}
         />
         <StatCard
-          label="ÄÃ£ duyá»‡t & Ä‘ang má»Ÿ"
+          label="Đã duyệt & đang mở"
           icon="verified"
           value={stats.open}
-          unit="tin cÃ´ng khai"
+          unit="tin công khai"
           valueClass="text-secondary"
-          footer={<span>á»¨ng viÃªn cÃ³ thá»ƒ ná»™p há»“ sÆ¡</span>}
+          footer={<span>Ứng viên có thể nộp hồ sơ</span>}
         />
         <StatCard
-          label="Báº£n nhÃ¡p"
+          label="Bản nháp"
           icon="edit_note"
           value={stats.draft}
-          unit="tin nhÃ¡p"
+          unit="tin nháp"
           valueClass="text-slate-900"
-          footer={<span>{stats.needsRevision} tin bá»‹ tráº£ láº¡i, cáº§n chá»‰nh sá»­a</span>}
+          footer={<span>{stats.needsRevision} tin bị trả lại, cần chỉnh sửa</span>}
         />
       </div>
 
@@ -256,23 +284,23 @@ const MyJobsPage: React.FC = () => {
       <div className="flex flex-col gap-4 rounded-xl bg-white p-4 shadow-sm">
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
           <button type="button" className={tabButtonClass(activeTab === 'all')} onClick={() => setActiveTab('all')}>
-            <span>Táº¥t cáº£</span>
+            <span>Tất cả</span>
             <TabCount value={stats.total} />
           </button>
           <button type="button" className={tabButtonClass(activeTab === 'open')} onClick={() => setActiveTab('open')}>
-            <span>Äang má»Ÿ</span>
+            <span>Đang mở</span>
             <TabCount value={stats.open} />
           </button>
           <button type="button" className={tabButtonClass(activeTab === 'pending')} onClick={() => setActiveTab('pending')}>
-            <span>Chá» duyá»‡t</span>
+            <span>Chờ duyệt</span>
             <TabCount value={stats.pending} />
           </button>
           <button type="button" className={tabButtonClass(activeTab === 'revisions')} onClick={() => setActiveTab('revisions')}>
-            <span>Cáº§n chá»‰nh sá»­a</span>
+            <span>Cần chỉnh sửa</span>
             <TabCount value={stats.needsRevision} tone="bg-red-100 text-red-700" />
           </button>
           <button type="button" className={tabButtonClass(activeTab === 'draft')} onClick={() => setActiveTab('draft')}>
-            <span>LÆ°u nhÃ¡p</span>
+            <span>Lưu nháp</span>
             <TabCount value={stats.draft} />
           </button>
         </div>
@@ -283,9 +311,9 @@ const MyJobsPage: React.FC = () => {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className={`${inputClass} pl-10`}
-            placeholder="TÃ¬m theo tiÃªu Ä‘á», cÃ´ng ty, Ä‘á»‹a Ä‘iá»ƒm hoáº·c ngÆ°á»i phá»¥ trÃ¡châ€¦"
+            placeholder="Tìm theo tiêu đề, công ty, địa điểm hoặc người phụ trách…"
             type="text"
-            aria-label="TÃ¬m tin tuyá»ƒn dá»¥ng"
+            aria-label="Tìm tin tuyển dụng"
           />
         </div>
       </div>
@@ -294,10 +322,10 @@ const MyJobsPage: React.FC = () => {
       {!loading && jobs.length === 0 ? (
         <EmptyState
           icon="work"
-          title="ChÆ°a cÃ³ tin tuyá»ƒn dá»¥ng nÃ o"
-          description="Báº¥m â€œTáº¡o JD má»›iâ€ Ä‘á»ƒ Ä‘i qua wizard 4 bÆ°á»›c; báº£n nhÃ¡p Ä‘Æ°á»£c lÆ°u tá»± Ä‘á»™ng."
+          title="Chưa có tin tuyển dụng nào"
+          description="Bấm “Tạo JD mới” để tạo tin tuyển dụng; bản nháp được lưu tự động."
           action={(
-            <Link to="/jobs/new" className={buttonClass('primary', 'no-underline')}>Táº¡o JD má»›i</Link>
+            <Link to="/jobs/new" className={buttonClass('primary', 'no-underline')}>Tạo JD mới</Link>
           )}
         />
       ) : (
@@ -306,11 +334,11 @@ const MyJobsPage: React.FC = () => {
             <table role="table" className="responsive-records w-full border-collapse text-left">
               <thead role="rowgroup">
                 <tr role="row" className="bg-slate-50 font-label-md text-label-md text-slate-900-variant">
-                  <th role="columnheader" className="px-4 py-3 font-semibold">TiÃªu Ä‘á» vá»‹ trÃ­ &amp; CÃ´ng ty</th>
-                  <th role="columnheader" className="px-3 py-3 font-semibold">Äá»‹a Ä‘iá»ƒm &amp; Má»©c lÆ°Æ¡ng</th>
-                  <th role="columnheader" className="px-3 py-3 font-semibold">NgÃ y táº¡o</th>
-                  <th role="columnheader" className="px-3 py-3 font-semibold">Kiá»ƒm duyá»‡t</th>
-                  <th role="columnheader" className="px-4 py-3 text-right font-semibold">HÃ nh Ä‘á»™ng</th>
+                  <th role="columnheader" className="px-4 py-3 font-semibold">Tiêu đề vị trí &amp; Công ty</th>
+                  <th role="columnheader" className="px-3 py-3 font-semibold">Địa điểm &amp; Mức lương</th>
+                  <th role="columnheader" className="px-3 py-3 font-semibold">Ngày tạo</th>
+                  <th role="columnheader" className="px-3 py-3 font-semibold">Kiểm duyệt</th>
+                  <th role="columnheader" className="px-4 py-3 text-right font-semibold">Hành động</th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
@@ -332,8 +360,8 @@ const MyJobsPage: React.FC = () => {
                       </td>
                       <td role="cell" className={tdClass}><span className="record-label" aria-hidden="true">Địa điểm và mức lương</span>
                         <div className="flex flex-col gap-0.5">
-                          <span className="text-body-sm text-slate-900">{job.location || 'â€”'}</span>
-                          <span className="text-body-sm text-slate-900-variant">{job.salaryRange || 'ChÆ°a ghi má»©c lÆ°Æ¡ng'}</span>
+                           <span className="text-body-sm text-slate-900">{job.location || '—'}</span>
+                           <span className="text-body-sm text-slate-900-variant">{job.salaryRange || 'Chưa ghi mức lương'}</span>
                         </div>
                       </td>
                       <td role="cell" className={tdClass}><span className="record-label" aria-hidden="true">Ngày tạo</span>
@@ -344,7 +372,7 @@ const MyJobsPage: React.FC = () => {
                           <StatusBadge status={job.status} label={JOB_STATUS_LABELS[job.status]} />
                           {reviewNote && (
                             <span className="max-w-xs text-body-sm text-[#92400e]">
-                              <span className="font-label-sm text-label-sm">Quáº£n trá»‹ viÃªn tráº£ láº¡i: </span>
+                               <span className="font-label-sm text-label-sm">Quản trị viên trả lại: </span>
                               <span className="whitespace-pre-wrap">{reviewNote}</span>
                             </span>
                           )}
@@ -354,7 +382,7 @@ const MyJobsPage: React.FC = () => {
                         <div className="flex flex-wrap items-center justify-end gap-1">
                           <Link to={`/jobs/${job.id}`} className={`${rowButtonClass} no-underline`}>Xem</Link>
                           {job.status !== 'PENDING_APPROVAL' && (
-                            <Link to={`/jobs/${job.id}/edit`} className={`${rowButtonClass} no-underline`}>Sá»­a</Link>
+                             <Link to={`/jobs/${job.id}/edit`} className={`${rowButtonClass} no-underline`}>Sửa</Link>
                           )}
                           {job.status === 'PENDING_APPROVAL' && (
                             <button type="button" className={rowButtonClass} onClick={() => void runWithdraw(job)}>
@@ -366,14 +394,14 @@ const MyJobsPage: React.FC = () => {
                           </button>
                           {inPipeline && (
                             <>
-                              <button type="button" className={rowButtonClass} onClick={() => void openApplications(job)}>
-                                ÄÆ¡n á»©ng tuyá»ƒn
-                              </button>
-                              <button type="button" className={rowButtonClass} onClick={() => void openSuggestions(job)}>
-                                á»¨ng viÃªn gá»£i Ã½
+                               <button type="button" className={buttonClass('secondary')} onClick={() => void openApplications(job)} aria-label={`Xem người ứng tuyển tin ${job.title}`}>
+                                 Xem người ứng tuyển
+                               </button>
+                               <button type="button" className={rowButtonClass} onClick={() => void openSuggestions(job)}>
+                                 Ứng viên gợi ý
                               </button>
                               <button type="button" className={rowButtonClass} onClick={() => void toggleStatus(job)}>
-                                {job.status === 'OPEN' ? 'ÄÃ³ng tin' : 'Má»Ÿ láº¡i'}
+                                 {job.status === 'OPEN' ? 'Đóng tin' : 'Mở lại'}
                               </button>
                             </>
                           )}
@@ -383,7 +411,7 @@ const MyJobsPage: React.FC = () => {
                               className={`${buttonClass('danger')} h-8 px-2 text-label-sm`}
                               onClick={() => setPendingDelete(job)}
                             >
-                              XoÃ¡
+                               Xoá
                             </button>
                           )}
                         </div>
@@ -396,16 +424,28 @@ const MyJobsPage: React.FC = () => {
           </div>
 
           {visibleJobs.length === 0 && (
-            <p className="m-0 px-4 py-6 text-body-md text-slate-900-variant">KhÃ´ng cÃ³ tin nÃ o khá»›p bá»™ lá»c hiá»‡n táº¡i.</p>
+             <p className="m-0 px-4 py-6 text-body-md text-slate-900-variant">Không có tin nào khớp bộ lọc hiện tại.</p>
           )}
         </div>
       )}
 
-      {selectedJob && applications && (
-        <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 shadow-card">
-          <h3 className="m-0 text-headline-md text-slate-900">ÄÆ¡n á»©ng tuyá»ƒn cho: {selectedJob.title}</h3>
+      {selectedJob && panel === 'applications' && (
+        <section id="job-applications" aria-label={`Người ứng tuyển cho ${selectedJob.title}`} className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 shadow-card">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h3 className="m-0 text-headline-md text-slate-900">Người ứng tuyển: {selectedJob.title}</h3>
+            <button type="button" className={buttonClass('ghost')} onClick={() => { setPanel(null); setEvalApp(null); }}>Đóng danh sách</button>
+          </div>
+          {loading && <LoadingState label="Đang tải người ứng tuyển…" />}
+          {!loading && !applications && error && (
+            <div className="flex flex-wrap items-center gap-2">
+              <ErrorBanner message={error} />
+              <button type="button" className={buttonClass('secondary')} onClick={() => void fetchApplications(selectedJob.id, applicationPage)}>Thử lại</button>
+            </div>
+          )}
+          {applications && <>
+          <p className="m-0 text-body-sm text-slate-900-variant">Tổng cộng {applications.totalElements} đơn ứng tuyển</p>
           {applications.content.length === 0 && (
-            <p className="m-0 text-body-sm text-slate-900-variant">ChÆ°a cÃ³ Ä‘Æ¡n á»©ng tuyá»ƒn nÃ o.</p>
+            <p className="m-0 text-body-sm text-slate-900-variant">Chưa có đơn ứng tuyển nào.</p>
           )}
           {applications.content.map((app) => (
             <div key={app.id} className="flex flex-col gap-1 rounded-lg border border-slate-200 bg-white p-4">
@@ -417,21 +457,47 @@ const MyJobsPage: React.FC = () => {
                 )}
               </div>
               <p className="m-0 text-body-sm text-slate-900-variant">{app.candidateEmail}</p>
+              <p className="m-0 text-body-sm text-slate-900-variant">Nộp ngày {formatJobDate(app.createdAt)}</p>
+              {app.coverLetter && (
+                <p className="m-0 whitespace-pre-wrap text-body-sm text-slate-900">Thư giới thiệu: {app.coverLetter}</p>
+              )}
+              {app.cvFileName && (
+                <button
+                  type="button"
+                  className="flex w-fit items-center gap-1 text-body-sm font-medium text-primary hover:underline"
+                  onClick={() => void saveApplicationCv(app.id, app.cvFileName!).catch(() => window.alert('Không tải được CV đính kèm.'))}
+                >
+                  <span className="material-symbols-outlined text-[18px]">download</span>
+                  Tải CV: {app.cvFileName}
+                </button>
+              )}
               {app.slot && (
                 <p className="m-0 flex items-center gap-1 text-body-sm text-slate-900-variant">
                   <span className="material-symbols-outlined text-[18px]">event</span>
-                  ÄÃ£ Ä‘áº·t: {new Date(app.slot.startTime).toLocaleString('vi-VN')}
+                   Đã đặt: {new Date(app.slot.startTime).toLocaleString('vi-VN')}
                 </p>
               )}
-              {app.feedback && <p className="m-0 text-body-sm text-slate-900">GÃ³p Ã½: {app.feedback}</p>}
-              {(app.status === 'PENDING' || app.status === 'SCHEDULED' || app.status === 'INTERVIEWED') && (
+              {app.feedback && <p className="m-0 text-body-sm text-slate-900">Góp ý: {app.feedback}</p>}
+              <button
+                type="button"
+                className={buttonClass('secondary')}
+                onClick={() => { setSelectedApplicationId(app.id); void fetchApplicationDetail(app.id); }}
+              >
+                Xem tiến độ đơn
+              </button>
+              {selectedApplicationId === app.id && applicationDetail?.id === app.id && (
+                <div className="mt-2 rounded-lg border border-slate-200 p-4">
+                  <ApplicationProgress detail={applicationDetail} />
+                </div>
+              )}
+              {(app.status === 'PENDING' || app.status === 'SHORTLISTED' || app.status === 'SCHEDULED' || app.status === 'INTERVIEWED') && (
                 <div className="pt-2">
                   <button
                     type="button"
                     className={buttonClass('secondary')}
                     onClick={() => { setEvalApp(app); setScore(app.score?.toString() ?? ''); setFeedback(app.feedback ?? ''); }}
                   >
-                    {app.status === 'INTERVIEWED' ? 'ÄÃ¡nh giÃ¡ & cho Ä‘iá»ƒm' : 'Cáº­p nháº­t tráº¡ng thÃ¡i'}
+                     {app.status === 'INTERVIEWED' ? 'Đánh giá & cho điểm' : 'Cập nhật trạng thái'}
                   </button>
                 </div>
               )}
@@ -440,9 +506,9 @@ const MyJobsPage: React.FC = () => {
 
           {evalApp && (
             <div className="flex flex-col gap-2 rounded-lg border border-slate-200 bg-white p-4">
-              <h4 className="m-0 text-headline-sm text-slate-900">ÄÃ¡nh giÃ¡: {evalApp.candidateName}</h4>
+               <h4 className="m-0 text-headline-sm text-slate-900">Đánh giá: {evalApp.candidateName}</h4>
               <div>
-                <label className={labelClass}>Äiá»ƒm (0-100)</label>
+                 <label className={labelClass}>Điểm (0-100)</label>
                 <input
                   type="number" min={0} max={100} value={score}
                   onChange={(e) => setScore(e.target.value)}
@@ -450,7 +516,7 @@ const MyJobsPage: React.FC = () => {
                 />
               </div>
               <div>
-                <label className={labelClass}>GÃ³p Ã½</label>
+                 <label className={labelClass}>Góp ý</label>
                 <textarea
                   value={feedback} onChange={(e) => setFeedback(e.target.value)}
                   className={textareaClass}
@@ -459,30 +525,45 @@ const MyJobsPage: React.FC = () => {
               <div className="flex flex-wrap items-center gap-2 pt-1">
                 {evalApp.status === 'PENDING' && (
                   <>
-                    <button type="button" className={buttonClass('primary')} onClick={() => submitEvaluate('SCHEDULED')}>Duyá»‡t &amp; xáº¿p lá»‹ch</button>
-                    <button type="button" className={buttonClass('danger')} onClick={() => submitEvaluate('REJECTED')}>KhÃ´ng Ä‘áº¡t</button>
+                    <button type="button" className={buttonClass('secondary')} onClick={() => submitEvaluate('SHORTLISTED')}>Qua sơ loại</button>
+                    <button type="button" className={buttonClass('primary')} onClick={() => submitEvaluate('SCHEDULED')}>Chuyển sang phỏng vấn</button>
+                    <button type="button" className={buttonClass('danger')} onClick={() => submitEvaluate('REJECTED')}>Không đạt</button>
+                  </>
+                )}
+                {evalApp.status === 'SHORTLISTED' && (
+                  <>
+                    <button type="button" className={buttonClass('primary')} onClick={() => submitEvaluate('SCHEDULED')}>Chuyển sang phỏng vấn</button>
+                    <button type="button" className={buttonClass('danger')} onClick={() => submitEvaluate('REJECTED')}>Không đạt</button>
                   </>
                 )}
                 {evalApp.status === 'SCHEDULED' && (
                   <>
-                    <button type="button" className={buttonClass('primary')} onClick={() => submitEvaluate('INTERVIEWED')}>ÄÃ£ phá»ng váº¥n</button>
-                    <button type="button" className={buttonClass('danger')} onClick={() => submitEvaluate('REJECTED')}>KhÃ´ng Ä‘áº¡t</button>
+                     <button type="button" className={buttonClass('primary')} onClick={() => submitEvaluate('INTERVIEWED')}>Đã phỏng vấn</button>
+                     <button type="button" className={buttonClass('danger')} onClick={() => submitEvaluate('REJECTED')}>Không đạt</button>
                   </>
                 )}
                 {evalApp.status === 'INTERVIEWED' && (
                   <>
-                    <button type="button" className={buttonClass('primary')} onClick={() => submitEvaluate('ACCEPTED')}>TrÃºng tuyá»ƒn</button>
-                    <button type="button" className={buttonClass('danger')} onClick={() => submitEvaluate('REJECTED')}>KhÃ´ng Ä‘áº¡t</button>
+                     <button type="button" className={buttonClass('primary')} onClick={() => submitEvaluate('ACCEPTED')}>Trúng tuyển</button>
+                     <button type="button" className={buttonClass('danger')} onClick={() => submitEvaluate('REJECTED')}>Không đạt</button>
                   </>
                 )}
-                <button type="button" className={buttonClass('ghost')} onClick={() => setEvalApp(null)}>ÄÃ³ng</button>
+                 <button type="button" className={buttonClass('ghost')} onClick={() => setEvalApp(null)}>Đóng</button>
               </div>
             </div>
           )}
-        </div>
+          {applications.totalPages > 1 && (
+            <div className="flex items-center justify-between gap-2">
+              <button type="button" className={buttonClass('secondary')} disabled={applicationPage === 0 || loading} onClick={() => void goToApplicationPage(applicationPage - 1)}>Trang trước</button>
+              <span className="text-body-sm">Trang {applicationPage + 1}/{applications.totalPages}</span>
+              <button type="button" className={buttonClass('secondary')} disabled={applicationPage + 1 >= applications.totalPages || loading} onClick={() => void goToApplicationPage(applicationPage + 1)}>Trang sau</button>
+            </div>
+          )}
+          </>}
+        </section>
       )}
 
-      {selectedJob && funnel && funnel.jobId === selectedJob.id && (
+      {selectedJob && panel === 'funnel' && funnel && funnel.jobId === selectedJob.id && (
         <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 shadow-card">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className="m-0 text-headline-md text-slate-900">Phễu ứng tuyển: {selectedJob.title}</h3>
@@ -521,17 +602,17 @@ const MyJobsPage: React.FC = () => {
         </div>
       )}
 
-      {selectedJob && suggestions.length > 0 && (
+      {selectedJob && panel === 'suggestions' && suggestions.length > 0 && (
         <div className="flex flex-col gap-3 rounded-lg border border-slate-200 bg-slate-50 p-4 shadow-card">
-          <h3 className="m-0 text-headline-md text-slate-900">á»¨ng viÃªn gá»£i Ã½ cho: {selectedJob.title}</h3>
+           <h3 className="m-0 text-headline-md text-slate-900">Ứng viên gợi ý cho: {selectedJob.title}</h3>
           {suggestions.map((m) => (
             <div key={m.candidateId} className="flex flex-col gap-1 rounded-lg border border-slate-200 bg-white p-4">
               <div className="flex flex-wrap items-center gap-2">
                 <strong className="min-w-0 flex-1 truncate text-headline-sm text-slate-900">{m.fullName}</strong>
-                <span className="text-metric-stat text-primary">Khá»›p {m.matchScore}%</span>
+                 <span className="text-metric-stat text-primary">Khớp {m.matchScore}%</span>
               </div>
               <p className="m-0 text-body-sm text-slate-900-variant">{m.email}</p>
-              <p className="m-0 text-body-sm text-slate-900">Ká»¹ nÄƒng khá»›p: {m.matchedSkills.join(', ')}</p>
+               <p className="m-0 text-body-sm text-slate-900">Kỹ năng khớp: {m.matchedSkills.join(', ')}</p>
             </div>
           ))}
         </div>
@@ -539,10 +620,10 @@ const MyJobsPage: React.FC = () => {
 
       <ConfirmDialog
         open={pendingDelete !== null}
-        title="XoÃ¡ tin tuyá»ƒn dá»¥ng nÃ y?"
-        message={pendingDelete ? `"${pendingDelete.title}" sáº½ bá»‹ gá»¡ khá»i danh sÃ¡ch cá»§a báº¡n. KhÃ´ng thá»ƒ hoÃ n tÃ¡c.` : ''}
-        confirmLabel="XoÃ¡"
-        cancelLabel="Huá»·"
+         title="Xoá tin tuyển dụng này?"
+         message={pendingDelete ? `"${pendingDelete.title}" sẽ bị gỡ khỏi danh sách của bạn. Không thể hoàn tác.` : ''}
+         confirmLabel="Xoá"
+         cancelLabel="Huỷ"
         danger
         onConfirm={() => void runDelete()}
         onCancel={() => setPendingDelete(null)}

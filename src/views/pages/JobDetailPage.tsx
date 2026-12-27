@@ -26,6 +26,8 @@ const JobDetailPage: React.FC = () => {
   const { user } = useAuth();
   const { jobDetail, loading, error, successMsg, fetchJobDetail, applyJob } = useJobController();
   const [coverLetter, setCoverLetter] = useState('');
+  const [cvFile, setCvFile] = useState<File | null>(null);
+  const [cvError, setCvError] = useState('');
   const [applying, setApplying] = useState(false);
   const [applied, setApplied] = useState(false);
 
@@ -40,11 +42,12 @@ const JobDetailPage: React.FC = () => {
     e.preventDefault();
     if (!Number.isFinite(jobId)) return;
     setApplying(true);
-    const ok = await applyJob(jobId, coverLetter.trim() || undefined);
+    const ok = await applyJob(jobId, coverLetter.trim() || undefined, cvFile || undefined);
     setApplying(false);
     if (ok) {
       setApplied(true);
       setCoverLetter('');
+      setCvFile(null);
     }
   };
 
@@ -193,7 +196,30 @@ const JobDetailPage: React.FC = () => {
                     className={`${inputClass} h-auto resize-y py-2`}
                   />
                 </div>
-                <button type="submit" disabled={!canApply || applying} className={buttonClass('primary', 'w-full')}>
+                <div>
+                  <label className={labelClass} htmlFor="application-cv">CV đính kèm (tuỳ chọn)</label>
+                  <input
+                    id="application-cv"
+                    type="file"
+                    accept=".pdf,.txt,application/pdf,text/plain"
+                    className={`${inputClass} h-auto min-w-0 py-2 file:mr-3 file:rounded-md file:border-0 file:bg-surface-low file:px-3 file:py-1 file:text-label-md file:font-medium file:text-primary`}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] ?? null;
+                      if (file && (!/\.(pdf|txt)$/i.test(file.name) || file.size === 0 || file.size > 5 * 1024 * 1024)) {
+                        setCvError('Chọn tệp PDF hoặc TXT không rỗng, tối đa 5 MB.');
+                        setCvFile(null);
+                      } else {
+                        setCvError('');
+                        setCvFile(file);
+                      }
+                    }}
+                  />
+                  <p className="mb-0 mt-1 text-label-sm text-ink-variant">
+                    PDF hoặc TXT, tối đa 5 MB. CV này chỉ gắn với đơn ứng tuyển này.
+                  </p>
+                  {cvError && <p className="mb-0 mt-1 text-body-sm text-danger-text" role="alert">{cvError}</p>}
+                </div>
+                <button type="submit" disabled={!canApply || applying || !!cvError} className={buttonClass('primary', 'w-full')}>
                   <span className="material-symbols-outlined text-[18px]">{applying ? 'progress_activity' : 'send'}</span>
                   {applying ? 'Đang gửi…' : 'Gửi đơn ứng tuyển'}
                 </button>

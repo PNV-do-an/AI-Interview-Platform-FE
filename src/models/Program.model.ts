@@ -3,6 +3,7 @@ export type WorkplaceModel = 'ONSITE' | 'HYBRID' | 'REMOTE';
 export type AiScreeningTrack = 'LIVE_CODING' | 'SYSTEM_DESIGN' | 'ASYNC_TECHNICAL' | 'CULTURAL_FIT';
 export type ApplicationStatus =
   | 'PENDING'
+  | 'SHORTLISTED'
   | 'SCHEDULED'
   | 'INTERVIEWED'
   | 'ACCEPTED'
@@ -132,6 +133,7 @@ export interface Application {
   score?: number;
   feedback?: string;
   coverLetter?: string;
+  cvFileName?: string | null;
   slot?: Slot | null;
   createdAt: string;
   updatedAt?: string;
@@ -147,6 +149,27 @@ export interface MatchSuggestion {
   matchedSkills: string[];
 }
 
+export interface CandidateWorkExperience {
+  role: string;
+  company: string;
+  startDate: string;
+  endDate?: string;
+  description?: string;
+}
+
+export interface CandidateEducation {
+  degree: string;
+  school: string;
+  period?: string;
+  description?: string;
+}
+
+export interface CandidateCertification {
+  name: string;
+  issuer?: string;
+  issuedAt?: string;
+}
+
 export interface CandidateProfile {
   id: number;
   skills?: string;
@@ -154,6 +177,11 @@ export interface CandidateProfile {
   summary?: string;
   careerGoal?: string;
   cvFileName?: string;
+  openToWork?: boolean;
+  profileViews?: number;
+  workExperiences?: CandidateWorkExperience[];
+  educations?: CandidateEducation[];
+  certifications?: CandidateCertification[];
   updatedAt?: string;
 }
 
@@ -191,7 +219,8 @@ export interface MarketSnapshot {
 
 export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
   PENDING: 'Đang xét',
-  SCHEDULED: 'Đã đặt lịch',
+  SHORTLISTED: 'Qua sơ loại',
+  SCHEDULED: 'Chờ phỏng vấn',
   INTERVIEWED: 'Đã phỏng vấn',
   ACCEPTED: 'Trúng tuyển',
   REJECTED: 'Không đạt',
@@ -200,8 +229,11 @@ export const APPLICATION_STATUS_LABELS: Record<ApplicationStatus, string> = {
 
 /** GET /api/v1/applications/{id} — chi tiết đơn + timeline trạng thái. */
 export interface ApplicationStatusTimelineEntry {
-  status: ApplicationStatus;
-  changedAt: string;
+  fromStatus?: ApplicationStatus | null;
+  toStatus: ApplicationStatus;
+  actedAt: string;
+  actorId?: number | null;
+  actorEmail?: string | null;
   note?: string | null;
 }
 
@@ -213,6 +245,7 @@ export interface ApplicationDetail {
   score?: number | null;
   feedback?: string | null;
   coverLetter?: string | null;
+  cvFileName?: string | null;
   status: ApplicationStatus;
   slot?: Slot | null;
   createdAt: string;

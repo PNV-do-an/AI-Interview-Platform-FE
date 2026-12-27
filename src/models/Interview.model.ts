@@ -37,6 +37,8 @@ export interface InterviewSession {
   maxAnswerSeconds?: number;
   /** Admin có bật nhận dạng giọng nói cho phòng phỏng vấn hay không. */
   sttEnabled?: boolean;
+  /** Thời lượng đã chốt của phiên AI Live, theo gói khi tạo phiên. */
+  liveMaxMinutes?: number;
 }
 
 /** GET /api/v1/mock-interviews/config — tham số AI Interview admin đang áp. */
@@ -45,6 +47,7 @@ export interface InterviewRuntimeConfig {
   defaultQuestionCount: number;
   maxAnswerSeconds: number;
   sttEnabled: boolean;
+  liveMaxMinutes: number;
 }
 
 /**
@@ -135,7 +138,7 @@ export interface StartInterviewRequest {
   mode: InterviewMode;
   jobId?: number;
   topic?: string;
-  /** 3..10 câu; AVATAR dùng làm trần lượt hội thoại và tự kết thúc đúng số câu này. */
+  /** 3..10 câu; AVATAR dùng làm trần lượt hội thoại và tự kết thúc đúng số câu này. AI_LIVE không dùng. */
   questionCount?: number;
 }
 

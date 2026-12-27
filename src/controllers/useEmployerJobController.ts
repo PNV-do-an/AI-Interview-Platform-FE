@@ -185,6 +185,7 @@ export const useEmployerJobController = () => {
 
   const fetchApplications = useCallback(async (jobId: number, page = 0) => {
     setLoading(true);
+    setApplications(null);
     clearMessages();
     try {
       const res = await ProgramService.getJobApplications(jobId, { page, size: 10 });

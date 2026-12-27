@@ -12,33 +12,7 @@ import { Card, buttonClass } from '../components/ui';
  * CV + JD -> interview context (BE) -> Gemini Live -> transcript realtime -> báo cáo AI.
  */
 
-const PIPELINE = [
-  { icon: 'upload_file', label: 'CV đã tải lên' },
-  { icon: 'auto_awesome', label: 'Gemini phân tích CV' },
-  { icon: 'psychology', label: 'Trích xuất kỹ năng & kinh nghiệm' },
-  { icon: 'tune', label: 'Tạo interview context' },
-  { icon: 'bolt', label: 'Gemini Live' },
-  { icon: 'mic', label: 'Phỏng vấn thoại thời gian thực' },
-  { icon: 'assessment', label: 'Báo cáo AI' },
-];
-
 const formatTime = (sec: number) => `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')}`;
-
-const PipelineSteps: React.FC = () => (
-  <ol className="flex flex-wrap items-center gap-2">
-    {PIPELINE.map((step, index) => (
-      <li key={step.label} className="flex items-center gap-2">
-        <span className="flex items-center gap-1.5 rounded-full bg-surface-low px-3 py-1.5 text-label-sm text-ink-variant">
-          <span className="material-symbols-outlined text-[16px] text-primary">{step.icon}</span>
-          {step.label}
-        </span>
-        {index < PIPELINE.length - 1 && (
-          <span className="material-symbols-outlined text-[16px] text-slate-400">arrow_forward</span>
-        )}
-      </li>
-    ))}
-  </ol>
-);
 
 const TranscriptPanel: React.FC<{
   lines: { id: number; role: 'ai' | 'user'; text: string }[];
@@ -133,7 +107,7 @@ const LiveRoom: React.FC<{ session: InterviewSession }> = ({ session }) => {
             <div className="flex items-baseline gap-1 font-mono text-[12px]">
               <span className="text-ink-variant">Thời gian</span>
               <span className="font-medium text-ink tabular-nums">
-                {formatTime(elapsed)} / {formatTime(maxMinutes * 60)}
+                {formatTime(elapsed)} / {maxMinutes == null ? '—' : formatTime(maxMinutes * 60)}
               </span>
             </div>
           </div>
@@ -178,18 +152,10 @@ const LiveRoom: React.FC<{ session: InterviewSession }> = ({ session }) => {
 
           <div className="text-center">
             <p className="m-0 text-headline-sm text-ink">{statusLabel}</p>
-            <p className="m-0 mt-1 text-body-sm text-ink-variant">
-              Trả lời bằng giọng nói; AI sẽ hỏi tiếp dựa trên CV và mô tả công việc.
-            </p>
           </div>
 
           {status === 'idle' || status === 'error' ? (
             <div className="flex w-full flex-col items-center gap-4">
-              <PipelineSteps />
-              <p className="m-0 max-w-xl text-center text-body-sm text-ink-variant">
-                Hệ thống dùng CV mới nhất của bạn, phân tích lại cùng tin tuyển dụng đã chọn rồi mở
-                cuộc gọi với Gemini 3.1 Flash Live. Cần quyền micro và API key Gemini Live đã cấu hình.
-              </p>
               <button type="button" onClick={() => void connect()} className={buttonClass('primary', 'gap-1')}>
                 <span className="material-symbols-outlined text-[18px]">play_arrow</span>
                 {status === 'error' ? 'Thử kết nối lại' : 'Bắt đầu buổi phỏng vấn'}
@@ -209,7 +175,7 @@ const LiveRoom: React.FC<{ session: InterviewSession }> = ({ session }) => {
                 {muted ? 'Đang tắt micro' : 'Tắt micro'}
               </button>
               <span className="rounded-full bg-surface-low px-3 py-1 text-label-sm text-ink-variant tabular-nums">
-                Đã lưu {savedTurns} lượt / tối đa {session.questionCount} câu
+                Đã lưu {savedTurns} lượt trao đổi
               </span>
             </div>
           )}

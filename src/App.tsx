@@ -141,13 +141,14 @@ const App: React.FC = () => {
               <Route path="/jobs" element={<JobsPage />} />
               <Route path="/jobs/:id" element={<JobDetailPage />} />
               <Route path="/notifications" element={<NotificationsPage />} />
-              <Route path="/payments" element={<PaymentsPage />} />
+              <Route element={<ProtectedRoute allowedRoles={['ROLE_USER', 'ROLE_ADMIN', 'ROLE_STAFF']} />}>
+                <Route path="/payments" element={<PaymentsPage />} />
+                <Route path="/my-orders" element={<MyOrdersPage />} />
+                <Route path="/packages" element={<PackagesPage />} />
+                <Route path="/wallet" element={<Navigate to="/packages" replace />} />
+                <Route path="/payment/payos/result" element={<PaymentResultPage />} />
+              </Route>
               <Route path="/ai-credits" element={<AiCreditsPage />} />
-              <Route path="/packages" element={<PackagesPage />} />
-              {/* Ví nội bộ đã bỏ: người dùng mua gói trực tiếp qua payOS. */}
-              <Route path="/wallet" element={<Navigate to="/packages" replace />} />
-              {/* payOS redirect về sau khi thanh toán (BE verify rồi 302 tới đây). */}
-              <Route path="/payment/payos/result" element={<PaymentResultPage />} />
               <Route path="/employers/:id/reviews" element={<EmployerReviewsPage />} />
               <Route path="/bug-reports" element={<BugReportsPage />} />
 
@@ -164,9 +165,7 @@ const App: React.FC = () => {
                 {/* TẠM TẮT (24/11/2026): đặt lịch phỏng vấn + booking/mentor */}
                 {/* <Route path="/my-slots" element={<MySlotsPage />} /> */}
                 {/* <Route path="/my-slots/calendar" element={<InterviewCalendarPage />} /> */}
-                <Route path="/my-orders" element={<MyOrdersPage />} />
                 {/* <Route path="/my-bookings" element={<MyBookingsPage />} /> */}
-                {/* <Route path="/mentor-pricing" element={<MentorPricingPage />} /> */}
                 <Route path="/withdrawals" element={<WithdrawalsPage />} />
               </Route>
 

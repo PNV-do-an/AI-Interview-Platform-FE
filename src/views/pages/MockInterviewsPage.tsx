@@ -68,6 +68,7 @@ const MockInterviewsPage = () => {
 
   const aiEnabled = config?.interviewEnabled !== false;
   const maxAnswerSeconds = config?.maxAnswerSeconds ?? 180;
+  const liveMaxMinutes = config?.liveMaxMinutes ?? 15;
 
   useEffect(() => {
     if (user?.role === 'ROLE_USER') {
@@ -254,7 +255,7 @@ const MockInterviewsPage = () => {
             </p>
             <div className="flex flex-wrap gap-2 text-ds-label-sm">
               <span className="rounded-full bg-slate-50 px-3 py-1 text-slate-600">
-                {questionCount} câu hỏi
+                {liveMaxMinutes} phút
               </span>
               <span className="rounded-full bg-slate-50 px-3 py-1 text-slate-600">
                 Song thoại realtime
@@ -347,7 +348,7 @@ const MockInterviewsPage = () => {
         <div>
           <h4 className="text-ds-label-lg font-bold text-slate-900">2. Số câu hỏi</h4>
           <p className="mt-0.5 text-ds-body-sm text-slate-600">
-            Áp dụng cho luyện theo tin và luyện chủ đề · phòng Video Call hỏi theo lượt hội thoại
+            Áp dụng cho luyện theo tin, luyện chủ đề và Video Call · AI Live tính theo phút của gói
           </p>
           <div className="mt-3 flex flex-wrap gap-2">
             {questionCounts.map(n => (
