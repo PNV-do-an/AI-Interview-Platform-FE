@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import BrandLogo from '../components/BrandLogo';
+import { LogoMark } from '../components/BrandLogo';
 
 interface NavItem {
   to: string;
@@ -37,7 +37,7 @@ const PublicShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         <div className="mx-auto flex min-h-[72px] max-w-7xl items-center justify-between gap-4 px-4 sm:px-7 lg:px-10">
           <Link to="/" className="flex shrink-0 items-center gap-2.5 no-underline" aria-label="AI Interview — Trang chủ">
             <span className="flex size-10 items-center justify-center rounded-[14px] border border-[#604273]/20 bg-[#e9dff0]">
-              <BrandLogo markClass="h-7" nameClass="hidden" />
+              <LogoMark className="h-7" />
             </span>
             <span className="flex flex-col leading-none">
               <span className="text-sm font-bold tracking-[-0.04em] text-[#28212e] sm:text-base">AI Interview</span>
@@ -105,7 +105,7 @@ const PublicShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
         <div className="mx-auto grid max-w-7xl gap-10 px-5 py-12 sm:px-8 md:grid-cols-[1.3fr_1fr_1fr_1fr] lg:px-10 lg:py-16">
           <div className="max-w-sm">
             <Link to="/" className="inline-flex items-center gap-2.5 text-[#fffdf7] no-underline">
-              <span className="flex size-10 items-center justify-center rounded-[14px] bg-[#fffdf7]/10"><BrandLogo markClass="h-7" nameClass="hidden" /></span>
+               <span className="flex size-10 items-center justify-center rounded-[14px] bg-[#fffdf7]/10"><LogoMark className="h-7" /></span>
               <span className="text-base font-bold tracking-tight">AI Interview</span>
             </Link>
             <p className="mt-4 text-sm leading-6 text-[#e7dce9]/80">Một phòng thử nhỏ cho những bước đi nghề nghiệp lớn. Diễn tập, hoàn thiện hồ sơ và gặp cơ hội mới.</p>
