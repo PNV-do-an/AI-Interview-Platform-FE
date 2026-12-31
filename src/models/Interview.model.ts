@@ -61,6 +61,7 @@ export interface LiveSessionToken {
   voiceName: string;
   language: string;
   maxMinutes: number;
+  maxOffTopicStrikes?: number;
   expiresAt: string;
   setup: Record<string, unknown>;
 }

@@ -13,6 +13,19 @@ export class LiveAudioSession {
   private playbackTime = 0;
   private muted = false;
 
+  /**
+   * Chỉ khởi tạo kênh phát audio trả lời PCM16 24kHz từ Gemini Live (không chiếm micro,
+   * không stream PCM thô lên WebSocket). Dùng cho luồng nhấn mic → xem trước → gửi text.
+   */
+  async startPlayback(): Promise<void> {
+    if (!this.ctx) {
+      this.ctx = new AudioContext();
+    }
+    if (this.ctx.state === 'suspended') {
+      await this.ctx.resume();
+    }
+  }
+
   async start(onPcm: (pcm: ArrayBuffer) => void): Promise<void> {
     this.stream = await navigator.mediaDevices.getUserMedia({
       audio: { channelCount: 1, echoCancellation: true, noiseSuppression: true },
@@ -27,7 +40,11 @@ export class LiveAudioSession {
     this.worklet = new AudioWorkletNode(this.ctx, 'pcm16-capture', {
       processorOptions: { targetSampleRate: 16000 },
     });
-    this.worklet.port.onmessage = (event: MessageEvent<ArrayBuffer>) => onPcm(event.data);
+    this.worklet.port.onmessage = (event: MessageEvent<ArrayBuffer>) => {
+      if (!this.muted) {
+        onPcm(event.data);
+      }
+    };
     // Worklet phải nối tới destination mới được chạy; gain 0 để không phát lại mic.
     this.sink = this.ctx.createGain();
     this.sink.gain.value = 0;

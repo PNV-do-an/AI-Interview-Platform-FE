@@ -116,3 +116,4 @@ Guard route (`App.tsx`): `/admin/job-approvals*`, `/admin/packages`, `/admin/fee
 - [BL-03: Hồ sơ cá nhân Staff](features/staff-profile-bl03.md) — trang Staff-only, GET profile + PUT tên/số điện thoại theo principal; extra payload fields không được dùng.
 - [BL-04: Đặt lại mật khẩu từ tài khoản](features/profile-password-reset.md) — component dùng chung cho các trang tài khoản, gồm trang hồ sơ Staff.
 - [BL-05: Form JD](features/bl05-jd-form.md) — cấp bậc đầu sự nghiệp, VND, phúc lợi thực và phòng ban nhập tự do.
+- [Call AI Off-Topic Guard & Fullscreen Voice-to-Preview](features/call-ai-off-topic-guard.md) — phòng phỏng vấn `AI_LIVE` toàn màn hình, nhấn mic chuyển văn bản xem trước trước khi gửi, chặn lệch chủ đề 0-token và ghi nhận vào đánh giá cuối buổi.
